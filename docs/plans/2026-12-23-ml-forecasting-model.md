@@ -70,7 +70,7 @@ Licencja: tylko użytek osobisty. **Repo jest publiczne, więc pliki trafiają d
 | Ceny dzienne OHLCV + zdarzenia (splity, dywidendy) | Wszystkie spółki, **także wycofane**, min. 15–20 lat | Krytyczna | Faza 1 |
 | Skład indeksów i uniwersum w czasie | Kto był notowany i płynny danego dnia | Krytyczna | Faza 2 |
 | Fundamenty **point-in-time** | Wartości z dnia publikacji, nie po korektach | Wysoka | Faza 2 |
-| Makro i reżim | Stopy, krzywa dochodowości, spready kredytowe, VIX, waluty | Średnia, głównie dla modelu ryzyka | Faza 1 |
+| Makro, waluty, surowce, nastroje | Szczegóły w sekcji 4.4 | Średnia, głównie dla modelu ryzyka | Faza 1 |
 | Transakcje insiderów, 13F, krótka sprzedaż | Kto kupuje i sprzedaje | Średnia | Faza 2, jeśli jest w pakiecie |
 | Rewizje prognoz analityków | Zmiany oczekiwań | Wysoka, ale droga | Pominąć na starcie |
 | Tekst (raporty, ESPI/EBI, newsy) | Cechy wyciągane przez LLM | Niepewna | **Zbierać od teraz**, używać za 12+ mies. |
@@ -96,6 +96,61 @@ Ceny sprawdzone 2026-12-23; PLN po kursie NBP z 22.12.2026 (4,1351).
 
 **Test EODHD dla GPW [F]:** 618 aktywnych i 425 wycofanych akcji, PGNiG ma historię 2005–2022. Dwa problemy: (1) dla PGNiG `adjusted_close` jest równe `close` w całym okresie, mimo że spółka wypłacała dywidendy, więc zwroty są zaniżone; (2) wśród wycofanych nie znalazłem po nazwie m.in. Ganta, Petrolinvestu ani Elektrimu. Brak bankrutów zawyża backtest. Przed zakupem porównać z plikami Stooq i [archiwum wykluczeń GPW](https://www.gpw.pl/zawieszenia-i-wykluczenia-archiwum).
 
+### 4.4. Dane spoza spółek: waluty, surowce, makro, nastroje
+
+**Zasada:** zbieramy szeroko, do modelu wpuszczamy wąsko. Jedna wartość makro w danym miesiącu jest taka sama dla wszystkich spółek, więc 20 lat to tylko 240 obserwacji, a nie 240 tys. jak przy cechach 1000 spółek. Sto wskaźników na 240 miesiącach zawsze znajdzie wzór, który nie istnieje.
+
+**Co mówią badania [F]:**
+
+- [Goyal, Welch, Zafirov 2024](https://ideas.repec.org/a/oup/rfinst/v37y2024i11p3490-3557..html): z 29 nowszych wskaźników prognozujących rynek ponad 1/3 straciła istotność nawet w próbie, a połowa pozostałych działa słabo poza próbką. Kilka nadal działa rozsądnie.
+- [Fan, Jahan-Parvar 2009](https://mpra.ub.uni-muenchen.de/15670/): zmiany ceny spot ropy zapowiadały późniejsze zwroty w niespełna 1/5 z 49 branż US. Dla cen kontraktów terminowych dowody były słabe. Dokument roboczy, stare dane.
+- [Replikacja Gu, Kelly, Xiu](https://www.nicolasrapanos.com/post/empirical-asset-pricing-via-machine-learning) bez iloczynów cech spółek i makro osiągnęła R² podobne do oryginału. Pojedynczy wpis autora, nie recenzowane badanie.
+
+**Trzy zastosowania, w kolejności pewności [O]:**
+
+1. **Model A (ryzyko):** VIX, spready kredytowe i warunki finansowe jako stan rynku.
+2. **Model B (ranking):** makro tylko przez wrażliwość spółki, np. `beta spółki do ropy × zmiana ceny ropy`. Taka cecha różni się między spółkami, więc daje się testować.
+3. **Rozliczenie w PLN:** USD/PLN i EUR/PLN wchodzą do wyniku zawsze, niezależnie od tego, czy cokolwiek prognozują.
+
+Prognozowania kierunku całego rynku z makro nie robimy.
+
+| Grupa | Na co patrzą analitycy | Pierwszy zestaw | Źródło i historia |
+|---|---|---|---|
+| Stopy i krzywa | Koszt pieniądza, oczekiwania recesji | 10L-3M, realna 10L, 10L PL | FRED: `T10Y3M` od 1982, `DFII10` od 2003, `IRLTLT01PLM156N` od 2001 (mies.) |
+| Inflacja | Presja na stopy i marże | Oczekiwana 10L | FRED: `T10YIE` od 2003 |
+| Kredyt | Stres, zwykle widoczny przed akcjami | Baa-10L, excess bond premium | FRED: `BAA10Y` od 1986; [Fed EBP](https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv) od 1973 |
+| Płynność i warunki finansowe | Ile pieniądza jest w systemie | NFCI; bilans Fed pomocniczo | FRED: `NFCI` od 1971, `WALCL` od 2002 |
+| Gospodarka | Kierunek wzrostu | Wnioski o zasiłek, reguła Sahm, ankieta kredytowa banków | FRED: `ICSA` od 1967, `SAHMREALTIME` od 1959, `DRTSCILM` od 1990 |
+| Waluty | Wynik eksporterów, przepływy na rynki wschodzące | USD (indeks), USD/PLN, EUR/PLN | FRED: `DTWEXBGS` od 2006; [API NBP](https://api.nbp.pl/en.html) od 2002 |
+| Energia | Koszty i marże | Brent, gaz US, gaz UE, węgiel | FRED: `DCOILBRENTEU` od 1987, `DHHNGSP` od 1997, `PNGASEUUSDM` i `PCOALAUUSDM` od 1992 (mies.) |
+| Metale | Cykl przemysłowy, ucieczka do bezpieczeństwa | Miedź, złoto, srebro | FRED: `PCOPPUSDM` od 1992 (mies.); dzienne ze Stooq |
+| Zmienność i nastroje | Strach i chciwość | VIX, indeks niepewności polityki | FRED: `VIXCLS` od 1990, `USEPUINDXD` od 1985 |
+| Pozycjonowanie | Gdzie jest tłok | Pozycje spekulantów na kontraktach | [CFTC COT](https://cftc.gov/MarketReports/CommitmentsofTraders/HistoricalCompressed/index.htm) od 1986 |
+| Wewnętrzny stan rynku | Czy wzrost jest szeroki | % spółek nad SMA200, rozrzut zwrotów, średnia korelacja | Liczone z cen, które i tak mamy |
+| Wycena rynku | Oczekiwany zwrot długoterminowy | Tylko do założeń profilu, nie do sygnału | Do ustalenia |
+| Kalendarz | Wyniki, posiedzenia banków centralnych | Znane z góry daty jako cecha ryzyka | Do ustalenia |
+
+**Mapa wrażliwości GPW [Z], do sprawdzenia na danych, nie do wpisania na sztywno:** KGHM: miedź, srebro, USD/PLN. Orlen: ropa, marża rafineryjna, gaz. JSW: węgiel koksowy. PGE, Tauron, Enea: ceny energii, węgiel, CO2. Banki: stopy NBP i krzywa. Eksporterzy: EUR/PLN. Handel: płace i konsumpcja.
+
+**Pułapki znalezione przy sprawdzaniu [F]:**
+
+- FRED od kwietnia 2026 udostępnia tylko 3 lata popularnego spreadu high yield (`BAMLH0A0HYM2`, dziś od 2023-12-26). Do treningu używamy `BAA10Y` i EBP.
+- Miesięczne ceny miedzi, gazu UE i węgla z FRED to średnie z miesiąca, nie ceny z ostatniego dnia. Do momentum i wrażliwości potrzebne są dane dzienne.
+- EBP jest korygowany wstecz, NFCI także **[O]**. Potrzebne są wersje z danego dnia (ALFRED, gdy je ma) albo zapisywanie własnych kopii od teraz. Bez tego backtest jest zawyżony.
+- COT podaje stan na wtorek, a publikacja następuje później. Używać daty publikacji.
+- Darmowego źródła długiej historii cen energii z TGE i uprawnień CO2 nie potwierdzono. Historia WIBOR jest na zapytanie w [GPW Benchmark](https://www.gpwbenchmark.pl/en-dane-historyczne).
+- Rodzina `driver` w `app/hypotheses.py` nie sprawdza znaku korelacji ani kierunku surowca (README, sekcja wyników). Nie jest dowodem za ani przeciw i nie nadaje się do ponownego użycia bez przepisania.
+
+**Reguła wpuszczania do modelu (zapisana przed testami):**
+
+1. Najpierw model na samych danych spółek. To punkt odniesienia.
+2. Każdą grupę dodajemy w całości i osobno, z zapisanym wcześniej uzasadnieniem ekonomicznym i oczekiwanym znakiem.
+3. Grupa zostaje, jeśli poprawia wynik netto poza próbką w obu połowach okresu. Inaczej wypada.
+4. Limit na start: ok. 12 szeregów w modelu A i ok. 10 cech wrażliwości w modelu B.
+5. Każda próba trafia do rejestru i podnosi próg Deflated Sharpe.
+
+**Poza spółkami i makro, w kolejności opłacalności [O]:** rewizje prognoz analityków (wartościowe, ale drogie), insiderzy i krótka sprzedaż, powiązania dostawca-odbiorca, tekst komunikatów. Dane z kart, satelitów i arkusza zleceń pomijamy.
+
 ---
 
 ## 5. Modele
@@ -112,7 +167,7 @@ Ceny sprawdzone 2026-12-23; PLN po kursie NBP z 22.12.2026 (4,1351).
 
 - **Prognozuje:** pozycję spółki w rankingu zwrotów na następny miesiąc względem sektora, nie cenę.
 - **Uniwersum:** ok. 1000 najpłynniejszych spółek US, ustalane osobno dla każdego miesiąca.
-- **Cechy, 40–80:** momentum 12-1, krótkoterminowe odwrócenie, zmienność, płynność, wycena, rentowność, jakość zysków, wzrost aktywów, zadłużenie, emisje i skupy akcji, insiderzy, interakcje z reżimem. Standaryzowane przekrojowo co miesiąc.
+- **Cechy, 40–80:** momentum 12-1, krótkoterminowe odwrócenie, zmienność, płynność, wycena, rentowność, jakość zysków, wzrost aktywów, zadłużenie, emisje i skupy akcji, insiderzy oraz wrażliwość na surowce, waluty i stopy (sekcja 4.4). Standaryzowane przekrojowo co miesiąc.
 - **Metoda, w tej kolejności:** (1) średnia rang znanych czynników, (2) elastic net, (3) LightGBM z rankingiem, (4) mała sieć tylko wtedy, gdy (3) bije (2).
 - **Zasada:** jeśli LightGBM nie bije średniej rang, używamy średniej rang.
 - **Obliczenia:** wystarczy laptop. Zmierzone: 300 tys. wierszy × 100 cech, 300 drzew, 6,3 s na 4 rdzeniach. GPU nie jest potrzebne.
@@ -210,7 +265,7 @@ Poniżej ok. 100 tys. zł części aktywnej projekt nie zwraca się finansowo w 
 | Faza | Zakres | Koszt danych | Warunek przejścia |
 |---|---|---|---|
 | **0. Zabezpieczenie danych** | Pobrać Stooq do 31.12.2026; sprawdzić kompletność; zacząć zapisywać komunikaty | 0 | Pliki zweryfikowane |
-| **1. Model ryzyka + tani test** | Model A; magazyn Parquet/DuckDB z datą publikacji; model B tylko na cenach ze Stooq | 0 | Nadwyżka netto > 0 na danych, które zwykle zawyżają wynik |
+| **1. Model ryzyka + tani test** | Model A; magazyn Parquet/DuckDB z datą publikacji; model B na cenach ze Stooq, potem osobno z grupami z sekcji 4.4 | 0 | Nadwyżka netto > 0 na danych, które zwykle zawyżają wynik |
 | **2. Właściwe badanie** | Sharadar, fundamenty, pełna bramka z sekcji 6 | ok. 2 060 zł | 8/8 kryteriów |
 | **3. Paper trading** | 6–12 miesięcy, wpięcie w istniejący dashboard | 0 | Zgodność z backtestem, poślizg w założeniach |
 | **4. Mały kapitał** | 5% portfela, potem do 20% | | Osobna decyzja; automatyczny stop przy przekroczeniu MDD profilu |
