@@ -1,5 +1,6 @@
 """Uruchamia badanie modelu ryzyka (model A).
 
+    python -m tools.run_risk_model --refresh            # pobierz 20 lat koszyka M1 i policz
     python -m tools.run_risk_model                      # koszyk M1 z bazy aplikacji
     python -m tools.run_risk_model --symbols SPY TLT GLD
     python -m tools.run_risk_model --source sample      # publiczna próbka z pakietu arch
@@ -11,23 +12,33 @@ reports/research_trials.jsonl.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 
 import numpy as np
 import pandas as pd
 
-from app import etf_sim
+from app import db, etf_sim, market
 from research import risk_study
 from research.data import store
 from research.validation import trials
+
+
+def refresh(symbols: list[str]) -> None:
+    """Download the full history. A partial refresh would leave a jump in adjusted
+    prices where the old and new dividend adjustments meet."""
+    written = asyncio.run(market.refresh_candles(symbols, rng="max"))
+    failed = [s for s in symbols if not written.get(s.upper())]
+    if failed:
+        sys.exit(f"Nie pobrano: {', '.join(failed)}")
 
 
 def load_db(symbols: list[str]) -> dict[str, pd.Series]:
     frames = etf_sim.load_etf_frames(symbols)
     missing = [s for s in symbols if s.upper() not in frames]
     if missing:
-        sys.exit(f"Brak w bazie: {', '.join(missing)}. Najpierw pobierz historię w aplikacji.")
+        sys.exit(f"Brak w bazie: {', '.join(missing)}. Uruchom z opcją --refresh.")
     return {s: pd.Series(f["adjclose"].to_numpy(float), index=pd.DatetimeIndex(pd.to_datetime(f["date"])))
             for s, f in frames.items()}
 
@@ -58,7 +69,7 @@ def report(res: dict) -> None:
     for name, s in res["sizing"].items():
         print(f"  {name}: zmienność {s['realized_vol']:.1%} przy celu {risk_study.TARGET_VOL:.0%}, "
               f"lata w paśmie {s['years_in_band']:.0%}; bez dźwigni MDD {s['capped_mdd']:.1%} "
-              f"wobec {s['unscaled_mdd']:.1%} bez skalowania")
+              f"wobec {s['constant_mdd']:.1%} przy stałym udziale o tej samej zmienności")
     print()
     for name, ok in res["checks"].items():
         print(f"  [{'x' if ok else ' '}] {name}")
@@ -69,10 +80,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Badanie modelu ryzyka")
     parser.add_argument("--source", choices=["db", "sample"], default="db")
     parser.add_argument("--symbols", nargs="+", default=etf_sim.DEFAULT_M1_UNIVERSE)
-    parser.add_argument("--macro", action="store_true")
+    parser.add_argument("--refresh", action="store_true", help="najpierw pobierz 20 lat notowań")
+    parser.add_argument("--macro", action="store_true", help="dodaj wariant z VIX i spreadem kredytowym")
     parser.add_argument("--json", action="store_true", help="wypisz pełny wynik")
     args = parser.parse_args()
 
+    db.init_db()
+    if args.refresh and args.source == "db":
+        refresh(args.symbols)
     closes = load_sample() if args.source == "sample" else load_db(args.symbols)
     macro = None
     if args.macro:

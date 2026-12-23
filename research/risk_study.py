@@ -112,6 +112,8 @@ def sizing_check(oos: pd.DataFrame, closes: dict[str, pd.Series], model: str,
         "capped_vol": float(capped.std() * ann),
         "capped_mdd": max_drawdown(capped),
         "capped_avg_exposure": float(wanted.clip(upper=1.0).mean()),
+        # Fair comparison: a fixed exposure with the same realised volatility.
+        "constant_mdd": max_drawdown(base * float(capped.std() / base.std())),
         "unscaled_vol": float(base.std() * ann),
         "unscaled_mdd": max_drawdown(base),
     }

@@ -132,3 +132,16 @@ def test_every_run_is_logged(tmp_path):
     trials.log_trial("risk", {"a": 1}, {"go": False}, path)
     trials.log_trial("rank", {}, {}, path)
     assert trials.count_trials(path=path) == 2 and trials.count_trials("risk", path) == 1
+
+
+def test_refresh_stops_when_any_symbol_is_missing(monkeypatch):
+    from app import market
+    from tools import run_risk_model
+
+    async def fake(symbols, rng):
+        assert rng == "max"
+        return {"SPY": 5000, "TLT": 0}
+
+    monkeypatch.setattr(market, "refresh_candles", fake)
+    with pytest.raises(SystemExit, match="TLT"):
+        run_risk_model.refresh(["SPY", "TLT"])

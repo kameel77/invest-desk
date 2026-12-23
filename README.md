@@ -537,6 +537,7 @@ app/
   main.py        FastAPI + cykl skanowania w tle
   static/        dashboard (vanilla JS, bez build stepu): app, fundamentals,
                  analytics, backtest
+research/        badania ML: dane, model ryzyka, walidacja (nieużywane przez aplikację)
 tools/           diagnostyka i zadania automatyczne (patrz niżej)
 reports/         raporty dziennych testów (latest.md, latest.json)
 data/trading.db  baza (tworzona automatycznie)
@@ -553,6 +554,15 @@ data/trading.db  baza (tworzona automatycznie)
 .venv/bin/python -m tools.daily_backtest        # dzienny sweep parametrów
 .venv/bin/python -m tools.test_context_exit     # test filtra kontekstu
 .venv/bin/python -m tools.probe_modules CDR.WA  # jakie pola Yahoo faktycznie zwraca
+```
+
+Badania ML (katalog `research/`, plan w `docs/plans/2026-12-23-ml-forecasting-model.md`)
+wymagają dodatkowych pakietów: `pip install -r requirements-research.txt`.
+
+```bash
+.venv/bin/python -m tools.verify_stooq data/stooq/*.zip  # kontrola pobranych archiwów Stooq
+.venv/bin/python -m tools.research_fetch                 # dane makro: FRED, Fed, NBP
+.venv/bin/python -m tools.run_risk_model --refresh       # model ryzyka na koszyku ETF
 ```
 
 ## Dobre praktyki przy rozbudowie

@@ -1,7 +1,7 @@
 # Model ML do prognozowania rynku: dane, trening, oczekiwania, bramki
 
 **Data:** 2026-12-23
-**Status:** propozycja, do decyzji
+**Status:** faza 1 w toku (sekcja 11)
 **Zakres:** badanie i paper trading. Dokument nie jest rekomendacją inwestycyjną.
 
 Oznaczenia: **[F]** fakt sprawdzony w źródle lub w repo, **[Z]** założenie, **[O]** moja ocena.
@@ -277,9 +277,8 @@ Faza 1 działa w jedną stronę: porażka kończy temat bez wydatków, sukces ni
 ```
 research/
   data/        # loadery, schemat z available_from, kontrole jakości
-  features/    # cechy przekrojowe
-  models/      # risk.py, ranker.py, baselines.py
-  validation/  # purged walk-forward, DSR, testy negatywne, rejestr prób
+  models/      # risk.py (jest), ranker.py (następny)
+  validation/  # purged walk-forward, block bootstrap, rejestr prób (są), DSR (z rankingiem)
 ```
 
 Koszty i bramki wspólne z `app/costs.py` i `tools/run_hypotheses.py`. Zależności badawcze w osobnym `requirements-research.txt`, żeby nie obciążać serwera.
@@ -304,3 +303,28 @@ Koszty i bramki wspólne z `app/costs.py` i `tools/run_hypotheses.py`. Zależno�
 1. **Profil ryzyka:** maksymalne obsunięcie, które wytrzymasz bez sprzedaży: -15%, -27% czy -44%?
 2. **Kapitał części aktywnej:** powyżej czy poniżej 100 tys. zł? Od tego zależy, czy faza 2 ma sens finansowy.
 3. **Cel:** inwestowanie własnych pieniędzy czy zalążek produktu? Produkt zmienia licencje, prawo i wybór danych.
+
+---
+
+## 11. Stan fazy 1 (2026-12-23)
+
+**Gotowe:** katalog 21 serii makro z datą publikacji, pobieranie z FRED, Fed i NBP, magazyn z kopią każdego pobrania, kontrola archiwów Stooq, model ryzyka z walidacją i rejestrem prób (`reports/research_trials.jsonl`).
+
+**Pierwszy wynik modelu ryzyka [F].** Kryteria zapisano w `research/risk_study.py` i w commicie przed pierwszym uruchomieniem. Dane: S&P 500, NASDAQ i ropa WTI, próbka z pakietu `arch`. Test poza próbką 2005–2015, 130 okresów miesięcznych. Ostatnie 3 lata nie zostały użyte.
+
+| Model | Błąd QLIKE (niżej lepiej) | Różnica do EWMA, 90% CI |
+|---|---|---|
+| EWMA (punkt odniesienia) | 0,274 | |
+| Zmienność z 60 dni (dziś w M1) | 0,278 | [-0,031; +0,041] |
+| **HAR (wybrany)** | **0,232** | **[-0,071; -0,015]** |
+| LightGBM | 0,230 | [-0,080; -0,010] |
+
+- Wszystkie 3 kryteria spełnione. LightGBM nie jest istotnie lepszy od HAR, więc zostaje prostszy HAR.
+- Portfel z celem 10% zrealizował 10,2% zmienności.
+- Maksymalne obsunięcie: -24,3% wobec -30,5% przy stałym udziale o tej samej zmienności. EWMA daje tu praktycznie to samo (-24,0%), więc niższe obsunięcie pochodzi ze skalowania pozycji, a nie z lepszego modelu.
+
+**Czego to nie dowodzi:** trzy instrumenty, w tym dwa bardzo podobne indeksy bez dywidend, bez kosztów zmian pozycji. Decyzję o użyciu modelu podejmujemy po przebiegu na koszyku ETF.
+
+**Nie sprawdzono na żywo:** pobierania z FRED, Fed, NBP i Yahoo oraz prawdziwych plików Stooq. Środowisko, w którym powstał kod, nie ma do nich dostępu; testy używają podstawionych odpowiedzi.
+
+**Zostało w fazie 1:** pobranie i kontrola Stooq, przebieg na koszyku ETF (także z makro), test rankingu na samych cenach. Surowce, waluty i pozycje CFTC wchodzą dopiero przy rankingu; pobierania CFTC jeszcze nie ma.
