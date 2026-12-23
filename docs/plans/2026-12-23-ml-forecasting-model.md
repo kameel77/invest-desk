@@ -1,0 +1,251 @@
+# Model ML do prognozowania rynku: dane, trening, oczekiwania, bramki
+
+**Data:** 2026-12-23
+**Status:** propozycja, do decyzji
+**Zakres:** badanie i paper trading. Dokument nie jest rekomendacją inwestycyjną.
+
+Oznaczenia: **[F]** fakt sprawdzony w źródle lub w repo, **[Z]** założenie, **[O]** moja ocena.
+
+---
+
+## 1. Wniosek
+
+1. **Nie trenować modelu, który zgaduje kurs lub kierunek rynku.** Trenować dwa modele: ryzyka (zmienność i korelacje, dobrze przewidywalne) oraz rankingu spółek (która będzie lepsza od innych w następnym miesiącu, przewidywalne słabo).
+2. **Punktem odniesienia jest szeroki ETF kupiony i trzymany**, przy tym samym poziomie ryzyka. Model, który go nie bije po kosztach i podatku, nie ma wartości, nawet jeśli zarabia.
+3. **Zysk maksymalizujemy w kolejności:** poziom ryzyka → podatek i koszty → dopiero na końcu prognozy. Pierwsze dwa dają wynik pewny, trzeci niepewny.
+4. **Szansa, że model rankingowy przejdzie uczciwą bramkę: 10–20% [O].** Dlatego plan jest ułożony tak, żeby tanio odpaść wcześnie.
+5. **Pilne: Stooq zapowiada wyłączenie darmowych danych historycznych 1 stycznia 2027 [F].** Pliki trzeba pobrać przed tą datą (sekcja 4.1).
+
+---
+
+## 2. Co już wiemy z tego repo [F]
+
+| Badanie | Wynik | Lekcja dla ML |
+|---|---|---|
+| Trend + momentum | -2,02% poza próbką; fałd 5: trening +24,31%, test -22,86% | Nawet prosty dobór parametrów się przeucza. Model z setkami parametrów przeuczy się łatwiej |
+| Rewersja GPW | ujemna we wszystkich 12 wariantach przy 0,35% prowizji | Koszt decyduje o wyniku |
+| Rewersja US, 20 lat | +0,43% na transakcji, ale akcje +0,78%, ETF-y -0,14% | Przewaga siedzi tam, gdzie próba jest skażona survivorship bias |
+| Rewersja US z filtrem SMA200 | 5/6 kryteriów, NO-GO; CAGR 3,2% wobec 9,1% SPY | Poprawa ryzyka nie zastępuje zwrotu |
+| M1, trend na ETF | CAGR 7,26%, MDD -14%, Sharpe 0,79 wobec 0,64 SPY; kryterium CAGR ≥ SPY - 2 pp niespełnione (próg 9,16%) | Najlepsza jakość ryzyka w repo, ale 4/5 kryteriów, czyli NO-GO |
+
+**Do ponownego użycia:** model kosztów (`app/costs.py`), block bootstrap i bramki (`tools/run_hypotheses.py`), symulatory (`app/portfolio_sim.py`, `app/etf_sim.py`), testy i CI.
+
+**Czego brakuje:** próba to 52 dzisiejsze spółki i ETF-y. Do rankingu potrzeba setek spółek, razem z tymi, które upadły.
+
+---
+
+## 3. Co mówią badania
+
+| Ustalenie | Źródło | Konsekwencja |
+|---|---|---|
+| Sieci neuronowe tłumaczą ok. 0,33–0,40% zmienności miesięcznych zwrotów spółek (R² poza próbką) | Gu, Kelly, Xiu 2020 (liczba za źródłem wtórnym) | Pojedyncza prognoza to prawie szum. Zarabia się na setkach małych przewag |
+| Ok. 200 opublikowanych anomalii: mediana 48 pb/mies. do 2005 r., ale **7 pb/mies. po 2005 r. bez mikrospółek**, przed kosztami | [Chen, Welch 2026](https://arxiv.org/abs/2607.06502) | Na dużych spółkach US znane sygnały są praktycznie zużyte |
+| Zyski strategii deep learning pochodzą głównie z mikrospółek, spółek w kłopotach i okresów wysokiej zmienności; koszty dalej je obniżają | [Avramov, Cheng, Metzker 2023](https://econpapers.repec.org/RePEc:inm:ormnsc:v:69:y:2023:i:5:p:2587-2619) | Backtest bez filtra płynności pokaże zysk, którego nie da się zrealizować |
+| Gotowe modele bazowe szeregów czasowych (Chronos, TimesFM) na ogół wypadają słabo i nie biją stale mocnych benchmarków | [Rahimikia, Ni, Wang 2025/2026](https://arxiv.org/abs/2511.18578) | Nie zaczynać od „GPT dla giełdy” |
+| LLM-y pamiętają dane finansowe z okresu treningu | [Lopez-Lira, Tang, Zhu 2025](https://arxiv.org/html/2504.14765v2) | Backtest „LLM czyta newsy z 2019 r.” jest nieważny. Uczciwy test tylko w przód |
+| Skalowanie pozycji zmiennością nie podnosi stale Sharpe poza próbką | [Cederburg i in. 2020](https://ideas.repec.org/a/eee/jfinec/v138y2020i1p95-117.html) | Model ryzyka służy do trzymania profilu, nie do zarabiania |
+
+---
+
+## 4. Dane
+
+### 4.1. Do zrobienia przed 1 stycznia 2027
+
+[stooq.com/db/h](https://stooq.com/db/h/) podaje: *„As of January 1, 2027, data from this site will no longer be made available at all. No options for paid data access are planned.”* (kopia strony z 22.12.2026).
+
+| Plik (ASCII, dzienne) | Rozmiar | Po co |
+|---|---|---|
+| Poland | 198 MB | Główne darmowe źródło długiej historii GPW |
+| U.S. | 605 MB | Tani test wstępny modelu |
+| World | 224 MB | Indeksy, waluty, surowce |
+| Macroeconomy | 0,9 MB | Dane makro |
+| Poland godzinowe | 34 MB | Opcjonalnie, szacowanie poślizgu |
+
+Licencja: tylko użytek osobisty. **Repo jest publiczne, więc pliki trafiają do `data/` (jest w `.gitignore`), nigdy do gita.** Nie sprawdzono, czy zbiór zawiera spółki wycofane z obrotu; to pierwsza rzecz do sprawdzenia po pobraniu.
+
+### 4.2. Jakich danych potrzebujemy
+
+| Warstwa | Zawartość | Wartość dla modelu [O] | Kiedy |
+|---|---|---|---|
+| Ceny dzienne OHLCV + zdarzenia (splity, dywidendy) | Wszystkie spółki, **także wycofane**, min. 15–20 lat | Krytyczna | Faza 1 |
+| Skład indeksów i uniwersum w czasie | Kto był notowany i płynny danego dnia | Krytyczna | Faza 2 |
+| Fundamenty **point-in-time** | Wartości z dnia publikacji, nie po korektach | Wysoka | Faza 2 |
+| Makro i reżim | Stopy, krzywa dochodowości, spready kredytowe, VIX, waluty | Średnia, głównie dla modelu ryzyka | Faza 1 |
+| Transakcje insiderów, 13F, krótka sprzedaż | Kto kupuje i sprzedaje | Średnia | Faza 2, jeśli jest w pakiecie |
+| Rewizje prognoz analityków | Zmiany oczekiwań | Wysoka, ale droga | Pominąć na starcie |
+| Tekst (raporty, ESPI/EBI, newsy) | Cechy wyciągane przez LLM | Niepewna | **Zbierać od teraz**, używać za 12+ mies. |
+| Intraday, arkusz zleceń | Dane minutowe i tickowe | Niska przy naszym horyzoncie | Nie kupować |
+| Dane alternatywne (karty, satelity) | | Cena poza skalą projektu | Nie kupować |
+
+Każdy rekord musi mieć dwie daty: okres, którego dotyczy, i **moment, w którym stał się publiczny**. Model widzi tylko drugą. Bez tego każdy backtest na fundamentach jest zawyżony.
+
+### 4.3. Skąd i za ile
+
+Ceny sprawdzone 2026-12-23; PLN po kursie NBP z 22.12.2026 (4,1351).
+
+| Źródło | Zakres | Koszt | Ocena |
+|---|---|---|---|
+| **[Sharadar](https://sharadar.com/subscribe), pełny pakiet** | US: fundamenty point-in-time, ceny, insiderzy, 13F, skład S&P 500, spółki wycofane, od lat 90. | $69/mies. lub $499/rok (ok. 2 060 zł) | **Pierwszy wybór dla US.** Plan roczny pozwala zachować pobrane dane po wygaśnięciu (wg strony dostawcy; potwierdzić w regulaminie) |
+| [Norgate Platinum](https://norgatedata.com/stockmarketpackages.php) | US od 1990: ceny, spółki wycofane, historyczny skład indeksów; fundamenty tylko bieżące | $630/rok (ok. 2 610 zł) | Dobre ceny, brak historii fundamentów |
+| [EODHD](https://eodhd.com/pricing) | Ponad 70 giełd, w tym GPW | $19,99/mies. ceny; $99,99/mies. całość | Jedyny sprawdzony kandydat na GPW z API, ale patrz niżej |
+| SEC EDGAR | Sprawozdania US z datą złożenia | 0 | Darmowa alternatywa dla fundamentów, dużo czyszczenia |
+| FRED / ALFRED | Makro US, ALFRED z wersjami historycznymi | 0 | Używać ALFRED, nie FRED, dla danych rewidowanych |
+| NBP, GUS, ECB, Eurostat | Makro PL i UE | 0 | Uzupełnienie |
+| [Open Source Asset Pricing](https://github.com/mk0417/open-asset-pricing-download) | Ponad 200 gotowych cech i portfeli czynników US | 0 | Kontrola, czy nasze cechy liczą się dobrze. Nie nadaje się do handlu na żywo |
+| Yahoo (obecne) | 52 instrumenty | 0 | Zostaje do dashboardu. Brak spółek wycofanych |
+
+**Test EODHD dla GPW [F]:** 618 aktywnych i 425 wycofanych akcji, PGNiG ma historię 2005–2022. Dwa problemy: (1) dla PGNiG `adjusted_close` jest równe `close` w całym okresie, mimo że spółka wypłacała dywidendy, więc zwroty są zaniżone; (2) wśród wycofanych nie znalazłem po nazwie m.in. Ganta, Petrolinvestu ani Elektrimu. Brak bankrutów zawyża backtest. Przed zakupem porównać z plikami Stooq i [archiwum wykluczeń GPW](https://www.gpw.pl/zawieszenia-i-wykluczenia-archiwum).
+
+---
+
+## 5. Modele
+
+### 5.1. Model A: ryzyko (budować na pewno)
+
+- **Prognozuje:** zmienność i korelacje na następny miesiąc.
+- **Metoda:** HAR/EWMA jako punkt odniesienia, LightGBM jako pretendent, macierz kowariancji ze skurczeniem (Ledoit-Wolf).
+- **Do czego:** wielkość pozycji tak, by portfel trzymał zadane ryzyko.
+- **Test:** błąd QLIKE poza próbką niższy niż EWMA; zrealizowana zmienność w paśmie ±20% celu.
+- **Dane:** darmowe.
+
+### 5.2. Model B: ranking spółek (hipoteza do obalenia)
+
+- **Prognozuje:** pozycję spółki w rankingu zwrotów na następny miesiąc względem sektora, nie cenę.
+- **Uniwersum:** ok. 1000 najpłynniejszych spółek US, ustalane osobno dla każdego miesiąca.
+- **Cechy, 40–80:** momentum 12-1, krótkoterminowe odwrócenie, zmienność, płynność, wycena, rentowność, jakość zysków, wzrost aktywów, zadłużenie, emisje i skupy akcji, insiderzy, interakcje z reżimem. Standaryzowane przekrojowo co miesiąc.
+- **Metoda, w tej kolejności:** (1) średnia rang znanych czynników, (2) elastic net, (3) LightGBM z rankingiem, (4) mała sieć tylko wtedy, gdy (3) bije (2).
+- **Zasada:** jeśli LightGBM nie bije średniej rang, używamy średniej rang.
+- **Obliczenia:** wystarczy laptop. Zmierzone: 300 tys. wierszy × 100 cech, 300 drzew, 6,3 s na 4 rdzeniach. GPU nie jest potrzebne.
+
+### 5.3. Wariant B-PL: małe i średnie spółki GPW
+
+Argumenty za **[O]**: badania pokazują, że przewagi przetrwały głównie tam, gdzie duży kapitał się nie mieści. Mały portfel tam się mieści. Dochodzi 0% prowizji u brokera typu XTB i możliwe zwolnienie podatkowe w OKI (sekcja 7).
+
+Argumenty przeciw: spready, mało spółek (słabsza statystyka), jakość danych. Dlatego drugi w kolejności, po sprawdzeniu metody na US.
+
+### 5.4. Tekst i LLM: tylko w przód
+
+Od teraz zapisywać komunikaty ze znacznikiem czasu pobrania. LLM zamienia tekst na cechy (zmiana prognozy, ton, typ zdarzenia), nie na decyzję. Pierwsza ocena po 12 miesiącach zbierania. Archiwum tego typu trudno odtworzyć później, a zbieranie prawie nic nie kosztuje.
+
+### 5.5. Czego nie robić
+
+- LSTM lub transformer na samych świecach jednej spółki: kilka tysięcy skorelowanych obserwacji, gwarantowane przeuczenie.
+- Reinforcement learning do handlu: uczy się błędów symulatora.
+- Day trading i kryptowaluty: koszt i konkurencja nie do przebicia przy tej skali.
+
+---
+
+## 6. Trening i walidacja
+
+1. **Walk-forward:** trening na rosnącym oknie, walidacja 2 lata, test 1 rok, przesunięcie o rok. Nigdy losowy podział.
+2. **Purging i embargo:** odstęp między treningiem a testem co najmniej tak długi, jak horyzont prognozy.
+3. **Skarbiec:** ostatnie 3 lata nieużywane do żadnej decyzji, otwierane raz.
+4. **Rejestr prób:** każdy wariant zapisany z datą i wynikiem. Z 200 wariantów bez żadnej przewagi najlepszy pokaże w 15-letnim teście Sharpe ok. 0,7, czysto przypadkiem. Dlatego raportujemy Deflated Sharpe Ratio z liczbą prób.
+5. **Testy negatywne:** model na przetasowanych etykietach musi pokazać zero. Cecha opóźniona o dodatkowy miesiąc nie może dramatycznie zmienić wyniku. Celowo wstrzyknięty przeciek musi zostać wykryty.
+6. **Portfel:** long-only, 30–50 spółek, bufor zmian (kupno z top 10%, sprzedaż po wypadnięciu z top 30%), limity na spółkę i sektor, bez dźwigni.
+
+### Bramka modelu B (zapisana przed uruchomieniem, wszystkie wymagane)
+
+| # | Kryterium | Próg |
+|---|---|---|
+| 1 | Nadwyżka netto nad ETF-em i nad równoważonym uniwersum, 90% CI (block bootstrap) | dolna granica > 0 |
+| 2 | Information ratio po kosztach | ≥ 0,4 |
+| 3 | LightGBM wobec średniej rang | lepszy netto, inaczej wdrażamy średnią rang |
+| 4 | Koszty ×2 | nadwyżka ≥ 0 |
+| 5 | Deflated Sharpe Ratio | ≥ 0,95 |
+| 6 | Obie połowy okresu osobno | nadwyżka > 0 |
+| 7 | MDD | w limicie wybranego profilu |
+| 8 | Skarbiec, jedno otwarcie | nadwyżka > 0 |
+
+**Ograniczenie, którego nie da się obejść:** przy information ratio 0,5 potrzeba ok. 25 lat wyników, by potwierdzić przewagę (5% błędu, 80% mocy). Paper trading przez 6–12 miesięcy sprawdza wykonanie, koszty i zgodność z backtestem. Nie dowodzi, że model zarabia.
+
+---
+
+## 7. Co możemy osiągnąć
+
+### 7.1. Profil ryzyka wyznacza wynik
+
+Symulacja Monte Carlo: 40 000 ścieżek, 10 lat, gotówka 3,75%, rozkład t z 5 stopniami swobody, przed podatkiem. Sharpe 0,5 to założenie dla rozsądnego, zdywersyfikowanego portfela **[Z]**. Miesiące są niezależne, więc realne obsunięcia mogą być głębsze.
+
+| Profil | Zmienność roczna | CAGR, mediana | CAGR, słaby scenariusz (5%) | Typowe maks. obsunięcie | Złe obsunięcie (5%) |
+|---|---|---|---|---|---|
+| Ostrożny | 6% | 6,8% | 3,5% | -8% | -15% |
+| Zrównoważony | 10% | 8,6% | 3,1% | -15% | -27% |
+| Dynamiczny | 16% | 11,1% | 2,1% | -25% | -44% |
+
+Wartość modelu widać w podniesieniu Sharpe: przy profilu zrównoważonym wzrost z 0,5 do 0,7 to CAGR 10,8% zamiast 8,6%. Taki skok byłby bardzo dobrym wynikiem.
+
+### 7.2. Scenariusze dla modelu B [O]
+
+| Scenariusz | Szansa | Efekt na części aktywnej |
+|---|---|---|
+| Brak przewagi po kosztach | 80–90% | 0; zostają model ryzyka, dane i pipeline |
+| Umiarkowana przewaga | 8–15% | +1–2 pp rocznie |
+| Dobra przewaga | 2–5% | +3–4 pp rocznie |
+
+Część aktywna to maks. 10–20% portfela. Przy 20% udziału i +3 pp daje to +0,6 pp na całości.
+
+### 7.3. Próg opłacalności
+
+| Kapitał części aktywnej | Koszt danych $499 jako % kapitału | Zysk z +2 pp rocznie |
+|---|---|---|
+| 25 000 zł | 8,3% | 500 zł |
+| 50 000 zł | 4,1% | 1 000 zł |
+| 100 000 zł | 2,1% | 2 000 zł |
+| 250 000 zł | 0,8% | 5 000 zł |
+
+Poniżej ok. 100 tys. zł części aktywnej projekt nie zwraca się finansowo w rozsądnym czasie. Może mieć sens jako nauka lub produkt, ale to trzeba nazwać wprost.
+
+### 7.4. Podatek i koszty: pewny zysk
+
+- **IKE i IKZE:** brak podatku od zysków przy rebalansowaniu. [Limity 2027](https://www.bankier.pl/wiadomosc/Podano-limity-IKE-IKZE-OIPE-na-2027-rok-Ponad-72-tys-zl-bez-podatku-Belki-9224242.html): IKE 30 099 zł, IKZE 12 039,60 zł (18 059,40 zł przy działalności gospodarczej). Strategia o dużym obrocie powinna działać tu.
+- **OKI od 1 stycznia 2027** ([Dz.U. 2026 poz. 1098](https://api.sejm.gov.pl/eli/acts/DU/2026/1098/text.pdf)): bez podatku Belki. Zwolnienie do 100 tys. zł obejmuje aktywa kwalifikowane, głównie polskie. **ETF-y na MSCI World czy S&P 500 [płacą 0,85% wartości w 2027 r. od pierwszej złotówki](https://etfkalkulator.pl/blog/oki/index.html).** Wspiera to wariant B-PL.
+- **Zwykły rachunek:** przy 8% brutto coroczne realizowanie zysku daje 6,5% netto. Kupno i trzymanie przez 20 lat daje 7,1% netto. Model musi najpierw odrobić te 0,6 pp.
+- **Przewalutowanie 0,5%** na transakcję w XTB przekreśla comiesięczną rotację spółek US z konta w PLN.
+
+---
+
+## 8. Plan i punkty odcięcia
+
+| Faza | Zakres | Koszt danych | Warunek przejścia |
+|---|---|---|---|
+| **0. Zabezpieczenie danych** | Pobrać Stooq do 31.12.2026; sprawdzić kompletność; zacząć zapisywać komunikaty | 0 | Pliki zweryfikowane |
+| **1. Model ryzyka + tani test** | Model A; magazyn Parquet/DuckDB z datą publikacji; model B tylko na cenach ze Stooq | 0 | Nadwyżka netto > 0 na danych, które zwykle zawyżają wynik |
+| **2. Właściwe badanie** | Sharadar, fundamenty, pełna bramka z sekcji 6 | ok. 2 060 zł | 8/8 kryteriów |
+| **3. Paper trading** | 6–12 miesięcy, wpięcie w istniejący dashboard | 0 | Zgodność z backtestem, poślizg w założeniach |
+| **4. Mały kapitał** | 5% portfela, potem do 20% | | Osobna decyzja; automatyczny stop przy przekroczeniu MDD profilu |
+
+Faza 1 działa w jedną stronę: porażka kończy temat bez wydatków, sukces niczego nie dowodzi, tylko uzasadnia zakup danych.
+
+### Struktura w repo
+
+```
+research/
+  data/        # loadery, schemat z available_from, kontrole jakości
+  features/    # cechy przekrojowe
+  models/      # risk.py, ranker.py, baselines.py
+  validation/  # purged walk-forward, DSR, testy negatywne, rejestr prób
+```
+
+Koszty i bramki wspólne z `app/costs.py` i `tools/run_hypotheses.py`. Zależności badawcze w osobnym `requirements-research.txt`, żeby nie obciążać serwera.
+
+---
+
+## 9. Główne ryzyka
+
+| Ryzyko | Zabezpieczenie |
+|---|---|
+| Przeuczenie | Rejestr prób, skarbiec, DSR, prosty punkt odniesienia |
+| Przeciek z przyszłości | `available_from`, purging, testy negatywne w CI |
+| Survivorship bias | Dane z wycofanymi spółkami; wynik fazy 1 nigdy nie jest dowodem |
+| Zanik przewagi | Coroczna ponowna ocena bramki, automatyczny stop |
+| Licencje danych | Użytek osobisty, dane poza publicznym repo. Produkt dla klientów wymaga licencji komercyjnych i analizy prawnej |
+| Koszt czasu | Punkty odcięcia po każdej fazie |
+
+---
+
+## 10. Decyzje do podjęcia
+
+1. **Profil ryzyka:** maksymalne obsunięcie, które wytrzymasz bez sprzedaży: -15%, -27% czy -44%?
+2. **Kapitał części aktywnej:** powyżej czy poniżej 100 tys. zł? Od tego zależy, czy faza 2 ma sens finansowy.
+3. **Cel:** inwestowanie własnych pieniędzy czy zalążek produktu? Produkt zmienia licencje, prawo i wybór danych.
