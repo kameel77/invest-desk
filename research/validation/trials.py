@@ -30,3 +30,17 @@ def count_trials(family: str | None = None, path: Path = DEFAULT_LOG) -> int:
         return 0
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     return sum(1 for r in rows if family is None or r["family"] == family)
+
+
+def count_variants(family: str, current: dict[str, Any] | None = None, path: Path = DEFAULT_LOG) -> int:
+    """Distinct model variants tried before ``current``. Repeating a run adds none."""
+    if not path.exists():
+        return 0
+    seen: dict[str, int] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            if row["family"] == family:
+                seen[json.dumps(row["params"], sort_keys=True)] = int(row["params"].get("n_variants", 1))
+    seen.pop(json.dumps(current, sort_keys=True), None)
+    return sum(seen.values())

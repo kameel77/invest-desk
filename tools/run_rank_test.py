@@ -1,0 +1,118 @@
+"""Tani test rankingu spółek na cenach ze Stooq (model B, faza 1).
+
+    python -m tools.run_rank_test data/stooq/d_us_txt.zip
+    python -m tools.run_rank_test data/stooq/d_us_txt.zip --drivers   # + ropa, dolar, stopa realna
+
+Wariant --drivers wymaga wcześniejszego: python -m tools.research_fetch
+Ostatnie 3 lata nie są używane. Każde uruchomienie trafia do rejestru prób.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from app import config
+from research import rank_study
+from research.data import monthly, store
+from research.validation import trials
+
+BENCHMARK = "SPY.US"
+# name -> (series, use log change)
+DRIVERS = {"oil": ("DCOILBRENTEU", True), "usd": ("DTWEXBGS", True), "real_rate": ("DFII10", False)}
+LOW_DELISTING = 0.02
+
+
+def is_us_stock(category: str) -> bool:
+    return category.lower().endswith("stocks")
+
+
+def load_drivers() -> dict[str, pd.DataFrame]:
+    out = {}
+    for name, (series_id, log) in DRIVERS.items():
+        try:
+            frame = store.load_macro(series_id).set_index("date").sort_index()
+        except FileNotFoundError as exc:
+            sys.exit(f"Brak danych {series_id}. Uruchom: python -m tools.research_fetch {series_id} ({exc})")
+        value = frame["value"]
+        if log:
+            value = np.log(value.where(value > 0))
+        out[name] = pd.DataFrame({"change": value.diff(), "available_from": frame["available_from"]}).dropna()
+    return out
+
+
+def load_panel(source: Path, use_drivers: bool, rebuild: bool) -> tuple[pd.DataFrame, pd.DataFrame, str]:
+    """Monthly panel, cached because reading the full archive takes minutes."""
+    drivers = load_drivers() if use_drivers else {}
+    stat = source.stat()
+    code = Path(monthly.__file__).read_bytes()
+    state = [source.name, stat.st_size, stat.st_mtime_ns, {k: len(v) for k, v in drivers.items()}]
+    key = hashlib.sha256(code + json.dumps(state).encode()).hexdigest()[:16]
+    folder = Path(config.DATA_DIR) / "research" / "rank"
+    panel_path, market_path = folder / f"{key}_panel.parquet", folder / f"{key}_market.parquet"
+    if rebuild or not (panel_path.exists() and market_path.exists()):
+        print("Czytam archiwum, to potrwa kilka minut…", flush=True)
+        panel, market = monthly.build(source, BENCHMARK, is_us_stock, drivers,
+                                      progress=lambda i: print(f"  {i} plików", flush=True))
+        folder.mkdir(parents=True, exist_ok=True)
+        panel.to_parquet(panel_path, index=False)
+        market.to_parquet(market_path, index=False)
+    return pd.read_parquet(panel_path), pd.read_parquet(market_path), key
+
+
+def report(res: dict) -> None:
+    pct = lambda v: f"{v:+.1%}"  # noqa: E731
+    print(f"\nRanking spółek · {res['oos_start']} – {res['oos_end']} · {res['months']} miesięcy · "
+          f"śr. {res['stocks_per_month']:.0f} spółek")
+    print(f"Skarbiec od {res['holdout_start']}: nieużywany · prób w rejestrze: {res['trials_total']}\n")
+    print(f"{'':<20}{'CAGR':>8}{'MDD':>8}{'nadw. uniw.':>13}{'90% CI':>18}{'nadw. ETF':>11}{'IR':>7}{'DSR':>7}{'obrót/rok':>11}")
+    for name, m in res["models"].items():
+        u = m["vs_universe"]
+        ci = f"[{u['ci90'][0]:+.1%},{u['ci90'][1]:+.1%}]"
+        print(f"{name:<20}{m['cagr']:>8.1%}{m['mdd']:>8.1%}{pct(u['annual']):>13}{ci:>18}"
+              f"{pct(m['vs_etf']['annual']):>11}{u['ir']:>7.2f}{m['deflated_sharpe']:>7.2f}{m['turnover_year']:>10.1f}x")
+    for name, label in (("universe", "całe uniwersum"), ("etf", BENCHMARK)):
+        b = res["benchmarks"][name]
+        print(f"{label:<20}{b['cagr']:>8.1%}{b['mdd']:>8.1%}")
+    best = res["models"][res["selected"]]
+    print(f"\nWybrany model: {res['selected']}")
+    print(f"  koszty ×2: {pct(best['vs_universe_cost2x'])} rocznie nad uniwersum")
+    print(f"  dodatkowa strata 30% przy końcu notowań: {pct(best['vs_universe_delisting_stress'])}")
+    print(f"  spółki znikające z notowań: {res['ended_per_year']:.1%} rocznie")
+    if res["ended_per_year"] < LOW_DELISTING:
+        print("  UWAGA: podejrzanie mało. Archiwum pomija upadłe spółki, więc wynik jest zawyżony.")
+    print()
+    for name, ok in res["checks"].items():
+        print(f"  [{'x' if ok else ' '}] {name}")
+    print("\nWynik: " + ("PRZECHODZI. To uzasadnia zakup lepszych danych, nie inwestowanie."
+                         if res["go"] else "ODPADA. Zgodnie z planem zamykamy ranking bez wydatków."))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Test rankingu spółek")
+    parser.add_argument("archive", type=Path, help="archiwum U.S. ze Stooq (zip lub rozpakowany katalog)")
+    parser.add_argument("--drivers", action="store_true", help="dodaj wrażliwość na ropę, dolara i stopę realną")
+    parser.add_argument("--rebuild", action="store_true", help="przelicz dane od nowa")
+    parser.add_argument("--json", action="store_true", help="wypisz pełny wynik")
+    args = parser.parse_args()
+    if not args.archive.exists():
+        sys.exit(f"Nie ma pliku: {args.archive}")
+    panel, market, key = load_panel(args.archive, args.drivers, args.rebuild)
+    drivers = [c for c in panel.columns if c.startswith("drv_")]
+    params = {"data": key, "drivers": drivers, "n_variants": len(rank_study.candidates(drivers))}
+    res = rank_study.run(panel, market, previous_trials=trials.count_variants("rank", params))
+    trials.log_trial("rank", params,
+                     {k: res[k] for k in ("oos_start", "oos_end", "selected", "checks", "go", "ended_per_year")}
+                     | {"excess": {n: m["vs_universe"]["annual"] for n, m in res["models"].items()}})
+    report(res)
+    if args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

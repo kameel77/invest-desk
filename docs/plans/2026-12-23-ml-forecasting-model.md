@@ -277,8 +277,8 @@ Faza 1 działa w jedną stronę: porażka kończy temat bez wydatków, sukces ni
 ```
 research/
   data/        # loadery, schemat z available_from, kontrole jakości
-  models/      # risk.py (jest), ranker.py (następny)
-  validation/  # purged walk-forward, block bootstrap, rejestr prób (są), DSR (z rankingiem)
+  models/      # risk.py, ranker.py
+  validation/  # purged walk-forward, block bootstrap, rejestr prób; DSR w rank_study.py
 ```
 
 Koszty i bramki wspólne z `app/costs.py` i `tools/run_hypotheses.py`. Zależności badawcze w osobnym `requirements-research.txt`, żeby nie obciążać serwera.
@@ -327,4 +327,25 @@ Koszty i bramki wspólne z `app/costs.py` i `tools/run_hypotheses.py`. Zależno�
 
 **Nie sprawdzono na żywo:** pobierania z FRED, Fed, NBP i Yahoo oraz prawdziwych plików Stooq. Środowisko, w którym powstał kod, nie ma do nich dostępu; testy używają podstawionych odpowiedzi.
 
-**Zostało w fazie 1:** pobranie i kontrola Stooq, przebieg na koszyku ETF (także z makro), test rankingu na samych cenach. Surowce, waluty i pozycje CFTC wchodzą dopiero przy rankingu; pobierania CFTC jeszcze nie ma.
+### Test rankingu: gotowy, czeka na dane
+
+`python -m tools.run_rank_test data/stooq/d_us_txt.zip` (plik U.S. ze Stooq). Zasady i kryteria są w `research/rank_study.py` i trafiły do repo przed uruchomieniem na danych rynkowych.
+
+- **Portfel:** 1000 spółek US o największym obrocie w danym miesiącu, do 50 pozycji po równo, kupno z top 10% rankingu, sprzedaż po wypadnięciu z top 30%, wejście dzień po sygnale, koszt 0,10% na stronę.
+- **Modele:** średnia rang 8 cech cenowych (domyślny), regresja liniowa, LightGBM. Opcja `--drivers` dodaje wrażliwość spółki na ropę, dolara i stopę realną. Bardziej złożony model zastępuje średnią rang tylko przy istotnej przewadze.
+- **Kryteria, wszystkie wymagane:** (1) wynik netto powyżej uniwersum i ETF-u, (2) powyżej uniwersum w obu połowach okresu, (3) powyżej uniwersum przy kosztach ×2.
+- **Odstępstwa od sekcji 5.2:** brak neutralizacji sektorowej (Stooq nie podaje sektorów); regresja ze stałym skurczeniem zamiast elastic net, żeby nic nie stroić.
+- **Bez filtra ceny akcji:** ceny w archiwum są przeliczone po późniejszych splitach, więc taki filtr zdradzałby przyszłość.
+
+**Ile wart jest werdykt [F, symulacja].** Szansa przejścia bramki zależnie od prawdziwej nadwyżki netto. Założenia: 12–17 lat testu, odchylenie od uniwersum 5–8% rocznie.
+
+| Prawdziwa nadwyżka rocznie | Szansa przejścia |
+|---|---|
+| -2 pp | 1–6% |
+| 0 (czysty szum) | 18–22% |
+| +2 pp | 51–72% |
+| +4 pp | 78–98% |
+
+Przy szansie wyjściowej 15% zaliczony test podnosi ją do ok. 35%, a niezaliczony obniża do ok. 7% **[O]**. Brak upadłych spółek w archiwum dodatkowo zawyża wynik. Zaliczenie uzasadnia więc zakup danych, a nie inwestowanie.
+
+**Zostało w fazie 1:** pobranie i kontrola Stooq, przebieg modelu ryzyka na koszyku ETF, przebieg testu rankingu. Pobierania pozycji CFTC jeszcze nie ma.
