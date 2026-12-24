@@ -1,7 +1,7 @@
 # Model ML do prognozowania rynku: dane, trening, oczekiwania, bramki
 
 **Data:** 2026-12-23
-**Status:** model ryzyka przeszedł, ranking dużych spółek US odpadł (sekcja 12)
+**Status:** model ryzyka w paper tradingu, ranking dużych spółek US odpadł (sekcje 12 i 13)
 **Zakres:** badanie i paper trading. Dokument nie jest rekomendacją inwestycyjną.
 
 Oznaczenia: **[F]** fakt sprawdzony w źródle lub w repo, **[Z]** założenie, **[O]** moja ocena.
@@ -419,3 +419,29 @@ Jak często test przepuszcza ranking (60 symulacji na wiersz, uproszczony rynek 
 | +5,3 pp | 93% |
 
 Zaliczenie uzasadnia więc kontrolę danych i paper trading, nie inwestowanie. Małej przewagi test zwykle nie wykryje.
+
+---
+
+## 13. Model ryzyka w paper tradingu (2026-12-24)
+
+Decyzja właściciela: podpiąć model ryzyka. `app/etf_paper.py` prowadzi osobny rachunek koszyka ETF (10 000 USD), niezależny od konta rewersji. Uruchamia go `tools/run_etf_paper.py`, także z `run_daily.sh`.
+
+- **Sygnał:** jak w M1, instrument powyżej średniej z 10 miesięcy. Decyzja raz w miesiącu.
+- **Rachunek z modelem:** proporcje z prognoz HAR + VIX + spread kredytowy, limit 30% na instrument, całość zmniejszana, gdy prognoza zmienności portfela przekracza 10%.
+- **Rachunek kontrolny:** dotychczasowa reguła 60 dni. Te same dni i koszty.
+- **Bez podglądania:** zapisywana jest decyzja z godziną, a zakup następuje na otwarciu pierwszej sesji po niej. Zapisanych decyzji nie da się nadpisać. Przy niekompletnych lub starych danych decyzja nie zapada.
+
+### Backtest obu wersji, 2012-12 – 2023-11, bez skarbca [F]
+
+| M1 z wielkością pozycji według | CAGR | Maks. obsunięcie | Sharpe |
+|---|---|---|---|
+| zmienności z 60 dni | 4,3% | -13,2% | 0,57 |
+| modelu, tylko podmiana zmienności | 4,3% | -13,2% | 0,57 |
+| modelu z celem 10% (wdrożone) | 3,6% | -11,7% | 0,50 |
+
+- Sama podmiana nic nie daje, bo wagi wyznacza głównie limit 30% (średnia różnica wag 1,2%).
+- Z celem 10% obsunięcie jest mniejsze o 1,6 pp kosztem 0,8 pp zwrotu rocznie. Cięcie wystąpiło w 28 ze 126 miesięcy.
+- Lepsza prognoza ryzyka **nie przełożyła się na lepszy stosunek zysku do ryzyka**. Parametrów nie dostrajano.
+- M1 nie zaliczyło własnej bramki (4 z 5 kryteriów), więc to obserwacja, nie droga do prawdziwych pieniędzy.
+
+**Ocena po 12 miesiącach [O]:** model zostaje, jeśli zmienność mieści się w celu, a obsunięcie jest mniejsze niż w rachunku kontrolnym. Zwrotu z 12 miesięcy nie traktujemy jako dowodu.

@@ -129,6 +129,16 @@ CREATE TABLE IF NOT EXISTS equity (
     cash   REAL, equity REAL, day_pnl REAL
 );
 
+-- Monthly target weights of the ETF paper books. Append-only.
+CREATE TABLE IF NOT EXISTS etf_paper (
+    book        TEXT NOT NULL,      -- model | control
+    signal_date TEXT NOT NULL,
+    decided_at  REAL NOT NULL,      -- epoch seconds; fills come after this moment
+    weights     TEXT NOT NULL,      -- JSON {symbol: weight}
+    meta        TEXT NOT NULL,      -- JSON: forecast volatilities, exposure
+    PRIMARY KEY (book, signal_date)
+);
+
 CREATE TABLE IF NOT EXISTS watchlist (
     symbol  TEXT PRIMARY KEY,
     added_ts INTEGER NOT NULL,

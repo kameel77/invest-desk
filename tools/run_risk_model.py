@@ -16,12 +16,10 @@ import asyncio
 import json
 import sys
 
-import numpy as np
 import pandas as pd
 
 from app import db, etf_sim, market
-from research import risk_study
-from research.data import store
+from research import risk_forecast, risk_study
 from research.validation import trials
 
 
@@ -48,12 +46,6 @@ def load_sample() -> dict[str, pd.Series]:
     out = {"SP500": sp500.load()["Adj Close"], "NASDAQ": nasdaq.load()["Adj Close"],
            "WTI": wti.load()["DCOILWTICO"].dropna()}
     return {k: v.loc["1999-01-04":"2018-12-31"] for k, v in out.items()}
-
-
-def load_macro(dates: pd.DatetimeIndex) -> pd.DataFrame:
-    vix = store.as_of(store.load_macro("VIXCLS"), dates)
-    baa = store.as_of(store.load_macro("BAA10Y"), dates)
-    return pd.DataFrame({"log_vix_var": 2 * np.log(vix / 100), "baa_spread": baa})
 
 
 def report(res: dict) -> None:
@@ -91,7 +83,7 @@ def main() -> None:
     closes = load_sample() if args.source == "sample" else load_db(args.symbols)
     macro = None
     if args.macro:
-        macro = load_macro(pd.DatetimeIndex(sorted(set().union(*(s.index for s in closes.values())))))
+        macro = risk_forecast.load_macro(pd.DatetimeIndex(sorted(set().union(*(s.index for s in closes.values())))))
     res = risk_study.run(closes, macro)
     trials.log_trial("risk", {"source": args.source, "symbols": res["symbols"], "macro": res["macro"],
                               "data": res["data"]},

@@ -9,6 +9,8 @@ LOG="logs/daily_backtest_$(date +%Y%m%d).log"
 {
   echo "=== $(date '+%F %T') start ==="
   .venv/bin/python -m tools.daily_backtest
+  # Needs requirements-research.txt. A failure must not stop the daily report.
+  .venv/bin/python -m tools.run_etf_paper || echo "ETF paper: no run today"
   echo "=== $(date '+%F %T') done (exit $?) ==="
 } >>"$LOG" 2>&1
 tail -40 "$LOG"
