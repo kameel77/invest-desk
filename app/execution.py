@@ -22,7 +22,7 @@ import logging
 import time
 from typing import Any, Optional
 
-from . import config, db, market, signals
+from . import backup, config, db, market, signals
 
 log = logging.getLogger("trading.execution")
 
@@ -382,7 +382,6 @@ def reset(archive: bool = True) -> dict[str, Any]:
     decision journal is never touched: what the system decided outlives what
     it currently holds.
     """
-    import shutil
     from pathlib import Path
 
     src = config.DB_PATH
@@ -396,7 +395,8 @@ def reset(archive: bool = True) -> dict[str, Any]:
         archive_dir = Path(config.DATA_DIR)
         archive_dir.mkdir(parents=True, exist_ok=True)
         saved = str(archive_dir / f"account_{stamp}.db")
-        shutil.copy2(src, saved)
+        # Not a file copy: recent writes may still sit in the WAL side file.
+        backup.snapshot(Path(saved))
     with db.tx() as c:
         c.execute("DELETE FROM lots")
         c.execute("DELETE FROM positions")

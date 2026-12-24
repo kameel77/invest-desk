@@ -577,3 +577,14 @@ Zapisane przed uruchomieniem testu rankingu.
 - Przegląd po 12 miesiącach. Jeśli ranking przegra z uniwersum o więcej niż 21 pp (najgorszy rok w teście), zamykamy temat.
 - Sam dobry rok niczego nie dowodzi. Różnica waha się o ok. 13 pp rocznie, więc przy przewadze 7,6 pp potrzeba ok. 8 lat, żeby odróżnić ją od przypadku **[S]**. Papier sprawdza wykonalność i wyłapuje duże rozjazdy.
 - Reguł nie zmieniamy w trakcie. Zmiana oznacza nowy rachunek od zera.
+
+---
+
+## 16. Niezawodność rachunków papierowych (2026-12-24)
+
+Decyzje zapadają raz w miesiącu i nie da się ich odtworzyć wstecz, więc przeoczony termin albo utrata bazy psuje cały eksperyment.
+
+- **Zadanie dzienne** (`tools/run_daily.py`) jest usługą launchd zamiast wpisu w cronie: cron nie nadrabia czasu, gdy komputer był wyłączony.
+- **Kopia bazy** (`app/backup.py`) korzysta z mechanizmu SQLite i jest sprawdzana przed zapisem. Wcześniejsza kopia przed resetem konta brała sam plik bazy i mogła nie mieć ostatnich zapisów z pliku WAL; poprawione.
+- **Powiadomienia** tylko o nowej decyzji, kroku nieudanym 3 razy i pominiętym miesiącu, żeby nie przywykać do alarmów.
+- **Ograniczenie:** gdy komputer jest wyłączony od 1 do 10 dnia miesiąca, ranking GPW pomija ten miesiąc. Rozwiązaniem byłby serwer, ale aplikacja nie ma dziś logowania.

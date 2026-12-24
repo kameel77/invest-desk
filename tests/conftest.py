@@ -26,6 +26,7 @@ def temp_db(monkeypatch, tmp_path):
     from app import config, db
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     monkeypatch.setattr(config, "DB_PATH", db_file)
+    monkeypatch.setattr(config, "BACKUP_DIR", tmp_path / "backups")
     monkeypatch.setattr(config, "STARTING_CASH", 10_000.0)
 
     # zerwamy cache połączenia, bo get_conn() trzyma je thread-local

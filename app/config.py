@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.getenv("TD_DATA_DIR", ROOT / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "trading.db"
+BACKUP_DIR = Path(os.getenv("TD_BACKUP_DIR", DATA_DIR / "backups"))
 
 # --- Server ---------------------------------------------------------------
 HOST = os.getenv("TD_HOST", "127.0.0.1")

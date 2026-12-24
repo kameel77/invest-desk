@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, db, etf_paper, execution, fundamentals, gpw_paper, market, scanner, signals
+from . import config, daily, db, etf_paper, execution, fundamentals, gpw_paper, market, scanner, signals
 
 logging.basicConfig(
     level=logging.INFO,
@@ -104,6 +104,12 @@ async def health() -> dict[str, Any]:
         "watchlist_size": len(db.get_watchlist()),
         "last_scan": scanner.last_scan(),
     }
+
+
+@app.get("/api/daily")
+def daily_state() -> dict[str, Any]:
+    """Whether the daily job (backup, paper accounts, signal test) is running."""
+    return daily.status()
 
 
 @app.get("/api/account")

@@ -339,6 +339,21 @@ async function loadEtfPaper() {
   ], Object.entries(d.books).map(([name, b]) => ({ name, ...b })));
 }
 
+async function loadDaily() {
+  const d = await api("/api/daily");
+  const failed = d.steps.filter((s) => !s.ok).map((s) => `${s.name} (${s.message})`).join("; ");
+  const last = d.last_run ? new Date(d.last_run).toLocaleString("pl-PL") : "";
+  const text = {
+    never: "Zadanie dzienne nie jest uruchomione, więc rachunki papierowe nie podejmą decyzji. Zainstaluj: ./install_service.sh",
+    late: `Zadanie dzienne nie działa. Ostatnie uruchomienie: ${last}. Napraw: ./install_service.sh`,
+    failed: `Zadanie dzienne, ${last}: nie udało się: ${failed}`,
+  }[d.status];
+  const banner = $("#dailyBanner");
+  banner.hidden = !text;
+  banner.textContent = text || "";
+  $("#dailyHint").textContent = d.status === "ok" ? `Zadanie dzienne i kopia bazy: ${last}, bez błędów` : "";
+}
+
 async function loadGpwPaper() {
   const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const d = await api("/api/gpw-paper");
@@ -807,7 +822,7 @@ $("#btnAddSymbol").onclick = async () => {
 };
 
 async function refreshAll() {
-  await Promise.allSettled([loadAccount(), loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadGpwPaper(), loadMarket(), loadAnalytics(), loadAnalysis()]);
+  await Promise.allSettled([loadAccount(), loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadGpwPaper(), loadDaily(), loadMarket(), loadAnalytics(), loadAnalysis()]);
 }
 
 (async function init() {
@@ -820,8 +835,9 @@ async function refreshAll() {
       $$("#colorSeg .seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.color === saved));
     } catch (e) { /* localStorage unavailable */ }
     await loadAccount();
-    await Promise.allSettled([loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadGpwPaper(), loadMarket(), loadAnalytics(), loadAnalysis()]);
+    await Promise.allSettled([loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadGpwPaper(), loadDaily(), loadMarket(), loadAnalytics(), loadAnalysis()]);
   } catch (e) { toast("Błąd startu: " + e.message, true); }
   setInterval(() => { loadAccount().catch(() => {}); }, 30000);
+  setInterval(() => { loadDaily().catch(() => {}); }, 600000);
   setInterval(() => { if ($("#view-market").classList.contains("active")) loadMarket().catch(() => {}); }, 60000);
 })();

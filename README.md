@@ -462,18 +462,36 @@ GET  /api/equity               krzywa kapitału
 GET  /api/etf-paper            paper trading koszyka ETF: model ryzyka i rachunek kontrolny
 ```
 
+## Praca bez nadzoru (macOS)
+
+```bash
+./install_service.sh      # serwer i zadanie dzienne jako usługi; można uruchamiać ponownie
+```
+
+Zadanie dzienne w dni robocze po 18:30 robi kolejno: kopię bazy, rachunek ETF,
+ranking GPW i test sygnałów.
+
+- **Nadrabia zaległości.** Budzi się co 30 minut i sprawdza, czy coś zostało do
+  zrobienia, więc wyłączony komputer nie szkodzi. Nieudany krok ponawia do 8 razy.
+- **Powiadamia** o nowej decyzji, o kroku, który nie udał się 3 razy z rzędu, i o
+  miesiącu, w którym ranking GPW nie podjął decyzji.
+- **Pulpit ostrzega** czerwonym paskiem, gdy zadanie przestało działać (`GET /api/daily`).
+- **Kopie bazy** są w `data/backups`: 14 ostatnich i po jednej z 12 miesięcy. Kopia na
+  tym samym dysku nie chroni przed jego awarią, dlatego warto wskazać inny:
+  `TD_BACKUP_DIR=/Volumes/Dysk/kopie ./install_service.sh`.
+
+```bash
+./run_daily.sh                                              # całe zadanie od razu
+.venv/bin/python -m tools.backup --list                     # dostępne kopie
+.venv/bin/python -m tools.backup --restore trading-2026-12-24.db.gz   # przy zatrzymanym serwerze
+tail -50 logs/daily.log                                     # co się działo
+```
+
+Wcześniejszy wpis `run_daily.sh` w crontabie trzeba usunąć, bo robiłby to samo drugi raz.
+
 ## Testy sygnałów
 
-Sweep parametrów działa automatycznie:
-
-```bash
-./run_daily.sh      # odświeża dane, przepuszcza grid, zapisuje raport
-```
-
-```bash
-# crontab — sesje GPW i US to tydzień, 30 min po zamknięciu
-30 18 * * 1-5 ~/Documents/Coding/github/trading-desk/run_daily.sh
-```
+Sweep parametrów jest częścią zadania dziennego (patrz niżej).
 
 Wynik ląduje w `reports/latest.md`, `reports/latest.json` oraz w tabeli
 `backtest_runs` (pełna historia do porównania dzień do dnia). Grid obejmuje
@@ -532,6 +550,8 @@ app/
   execution.py   paper trading: prowizje, slippage, stop-y, equity
   etf_paper.py   osobny rachunek papierowy koszyka ETF (M1), decyzja raz w miesiącu
   gpw_paper.py   osobny rachunek papierowy rankingu GPW, decyzja raz w miesiącu
+  backup.py      spójna kopia i przywracanie bazy
+  daily.py       stan zadania dziennego dla pulpitu
   scanner.py     pełen przebieg: dane → analiza → sygnały → wykonanie → snapshot
   backtest.py    symulacja bez look-ahead + sweep parametrów
   context.py     reżim indeksu, momentum relatywne, VIX (bramka wejścia)
