@@ -16,6 +16,11 @@ The rank composite is the default model. A learned model, or a variant with
 commodity/currency/rate drivers, replaces it only if its net return is higher
 with a 90% bootstrap interval above zero and in both halves.
 
+Added on 2026-12-24, after the first run and only making the test stricter: data
+that lose fewer than 2% of companies a year cannot pass. On a random market with
+nothing to predict, a sample of today's index members passed the three criteria
+in 21 of 21 simulations; the full sample passed in 0 of 21.
+
 Passing proves nothing by itself: free archives tend to omit failed companies,
 which flatters the result against an ETF. It only justifies paying for proper
 data. Failing means no money is spent; see ``research/data/yahoo.py`` for why a
@@ -42,6 +47,7 @@ SELL_BELOW = 0.70
 COST_PER_SIDE = 0.0010
 DELISTING_LOSS = 0.30   # stress: extra loss when quotes end while a stock is held
 RETURN_CAP = 2.0        # a +200% month is more often a data error than a gain
+MIN_ENDED_PER_YEAR = 0.02
 MONTHS = 12
 
 
@@ -172,14 +178,16 @@ def run(panel: pd.DataFrame, market: pd.DataFrame, previous_trials: int = 0,
         "2_beats_universe_both_halves": min(best["vs_universe"]["halves"]) > 0,
         "3_survives_double_costs": best["vs_universe_cost2x"] > 0,
     }
-    years = max(info["months"] / MONTHS, 1e-9)
+    years = info["months"] / MONTHS
+    ended = float(scored["ended"].sum() / years / scored.groupby("date").size().mean())
+    data_ok = ended >= MIN_ENDED_PER_YEAR
     return {
         **info, "drivers": drivers, "n_variants": len(names), "trials_total": trials,
         "stocks_per_month": float(scored.groupby("date").size().mean()),
         "capped_returns": int((scored["fwd_ret"] > RETURN_CAP).sum()),
         # Healthy US data loses a few percent of listed companies each year.
-        "ended_per_year": float(scored["ended"].sum() / years / scored.groupby("date").size().mean()),
+        "ended_per_year": ended, "data_ok": data_ok,
         "benchmarks": {"universe": _summary(ew), "etf": _summary(etf)},
         "models": models, "vs_composite": vs_composite, "selected": selected,
-        "checks": checks, "go": all(checks.values()),
+        "checks": checks, "go": data_ok and all(checks.values()),
     }

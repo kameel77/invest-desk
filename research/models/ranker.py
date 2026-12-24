@@ -54,7 +54,7 @@ class Lgbm:
 
     PARAMS = dict(objective="regression", learning_rate=0.03, num_leaves=15, min_child_samples=1000,
                   subsample=0.7, subsample_freq=1, colsample_bytree=0.7, reg_lambda=10.0,
-                  seed=7, num_threads=4, verbose=-1, deterministic=True, force_row_wise=True)
+                  seed=7, num_threads=1, verbose=-1, deterministic=True, force_row_wise=True)
     ROUNDS = 200
 
     def __init__(self, features: list[str]):

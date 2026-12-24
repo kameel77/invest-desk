@@ -43,7 +43,7 @@ def fake_panel(edge: float, seed: int = 0, months: int = 156, stocks: int = 300)
     frame["fwd_ret"] = np.repeat(market, stocks) + edge * rank + rng.normal(0, 0.09, n)
     frame["dollar_volume"] = 1e7
     frame["label_end"] = frame["date"] + pd.offsets.BMonthEnd(1)
-    frame["ended"] = False
+    frame["ended"] = rng.random(n) < 0.05 / 12  # a normal pace of delistings
     return frame, pd.DataFrame({"date": dates, "etf": market})
 
 
@@ -179,7 +179,43 @@ def test_command_line_run_from_archive(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["run_rank_test", str(path)])
     run_rank_test.main()
     out = capsys.readouterr().out
-    assert "UWAGA: podejrzanie mało" in out and "Wynik:" in out
+    assert "Wynik: NIEWAŻNY" in out
     run_rank_test.main()  # second run reads the cache
     assert "Czytam archiwum" not in capsys.readouterr().out
     assert trials.count_variants("rank", None) == 3
+
+
+def random_market(survivors_only: bool, seed: int = 0, stocks: int = 1500, months: int = 240, keep: int = 300):
+    """Unpredictable returns with the same expected value for every stock.
+
+    ``survivors_only`` keeps the companies that are largest on the last day,
+    which is what a list of today's index members does.
+    """
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range("2005-01-31", periods=months, freq="BME")
+    vol = np.exp(rng.normal(np.log(0.10), 0.4, stocks)).clip(0.04, 0.30)
+    market = rng.normal(0.008, 0.044, months)
+    ret = np.clip(market[:, None] + rng.standard_normal((months, stocks)) * vol, -0.9, 0.9)
+    size = rng.normal(0, 1.5, stocks) + np.cumsum(np.log1p(ret), axis=0)
+    log = pd.DataFrame(np.log1p(ret)).cumsum()
+    raw = pd.DataFrame(ret)
+    feats = {"mom12_1": log.shift(1) - log.shift(12), "mom6_1": log.shift(1) - log.shift(6), "rev1": raw,
+             "vol63": raw.rolling(6).std(), "max21": raw.rolling(3).max(), "high52": log - log.rolling(12).max(),
+             "illiq": pd.DataFrame(-size), "volume_trend": pd.DataFrame(rng.normal(size=ret.shape))}
+    who = np.argsort(-size[-1])[:keep] if survivors_only else rng.choice(stocks, keep, replace=False)
+    t, n = (a.ravel() for a in np.meshgrid(np.arange(12, months - 1), who, indexing="ij"))
+    frame = pd.DataFrame({k: v.to_numpy()[t, n] for k, v in feats.items()})
+    frame.insert(0, "date", dates[t])
+    frame.insert(1, "symbol", [f"S{i}" for i in n])
+    frame["fwd_ret"], frame["label_end"] = ret[t + 1, n], dates[t + 1]
+    frame["dollar_volume"], frame["ended"] = np.exp(size[t, n]), False
+    return frame, pd.DataFrame({"date": dates[:-1], "etf": market[1:]})
+
+
+def test_survivors_only_sample_fakes_an_edge_and_is_refused():
+    """The reason for the data requirement: luck looks like skill among survivors."""
+    honest = rank_study.run(*random_market(survivors_only=False), universe_size=300)
+    biased = rank_study.run(*random_market(survivors_only=True), universe_size=300)
+    assert not all(honest["checks"].values())
+    assert all(biased["checks"].values()) and biased["models"]["ridge"]["vs_universe"]["annual"] > 0.05
+    assert not biased["data_ok"] and not biased["go"]

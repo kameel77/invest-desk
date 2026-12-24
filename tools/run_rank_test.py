@@ -25,7 +25,6 @@ from research.validation import trials
 BENCHMARK = "SPY.US"
 # name -> (series, use log change)
 DRIVERS = {"oil": ("DCOILBRENTEU", True), "usd": ("DTWEXBGS", True), "real_rate": ("DFII10", False)}
-LOW_DELISTING = 0.02
 
 
 def is_us_stock(category: str) -> bool:
@@ -84,13 +83,17 @@ def report(res: dict) -> None:
     print(f"  koszty ×2: {pct(best['vs_universe_cost2x'])} rocznie nad uniwersum")
     print(f"  dodatkowa strata 30% przy końcu notowań: {pct(best['vs_universe_delisting_stress'])}")
     print(f"  spółki znikające z notowań: {res['ended_per_year']:.1%} rocznie")
-    if res["ended_per_year"] < LOW_DELISTING:
-        print("  UWAGA: podejrzanie mało. Archiwum pomija upadłe spółki, więc wynik jest zawyżony.")
     print()
     for name, ok in res["checks"].items():
         print(f"  [{'x' if ok else ' '}] {name}")
-    print("\nWynik: " + ("PRZECHODZI. To uzasadnia zakup lepszych danych, nie inwestowanie."
-                         if res["go"] else "ODPADA. Zgodnie z planem zamykamy ranking bez wydatków."))
+    print(f"  [{'x' if res['data_ok'] else ' '}] dane zawierają spółki wycofane z giełdy")
+    if not res["data_ok"]:
+        print("\nWynik: NIEWAŻNY. W danych brakuje upadłych spółek, a wtedy nawet losowy rynek\n"
+              "wygląda na przewidywalny. Tych liczb nie wolno używać do decyzji.")
+    elif res["go"]:
+        print("\nWynik: PRZECHODZI. To uzasadnia zakup lepszych danych, nie inwestowanie.")
+    else:
+        print("\nWynik: ODPADA. Zgodnie z planem zamykamy ranking bez wydatków.")
 
 
 def main() -> None:
@@ -107,7 +110,7 @@ def main() -> None:
     params = {"data": key, "drivers": drivers, "n_variants": len(rank_study.candidates(drivers))}
     res = rank_study.run(panel, market, previous_trials=trials.count_variants("rank", params))
     trials.log_trial("rank", params,
-                     {k: res[k] for k in ("oos_start", "oos_end", "selected", "checks", "go", "ended_per_year")}
+                     {k: res[k] for k in ("oos_start", "oos_end", "selected", "checks", "data_ok", "go", "ended_per_year")}
                      | {"excess": {n: m["vs_universe"]["annual"] for n, m in res["models"].items()}})
     report(res)
     if args.json:
