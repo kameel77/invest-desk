@@ -19,8 +19,9 @@ from __future__ import annotations
 import io
 import time
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 
 import httpx
 import numpy as np
@@ -135,31 +136,51 @@ def _text(ticker: str, dates: pd.Series, close: pd.Series, volume: pd.Series) ->
     return frame.to_csv(index=False)
 
 
-def build_zip(folder: Path, target: Path, start: str = START) -> dict[str, int]:
-    """Combine downloaded sessions into one archive in the Stooq layout."""
+@dataclass(frozen=True)
+class Quotes:
+    wig: pd.DataFrame                  # every session: date, close, volume
+    missing: list[pd.Timestamp]        # sessions not on disk
+    rows: pd.DataFrame                 # one row per session and company; ``company`` is a stable id
+
+    def companies(self) -> Iterator[tuple[str, pd.DataFrame]]:
+        """(id, frame) with ``close`` as a total return index and ``close * volume`` as turnover in PLN."""
+        gaps = set(self.missing)
+        after_gap = set(self.wig["date"][self.wig["date"].isin(gaps).shift(1, fill_value=False).to_numpy()])
+        for company, part in self.rows.groupby("company"):
+            part = part.sort_values("date").reset_index(drop=True)
+            index = (100 * (1 + daily_returns(part, after_gap)).cumprod()).clip(lower=1e-6)
+            volume = part["close"] * part["volume"].fillna(0) / index
+            yield company, pd.DataFrame({"date": part["date"], "name": part["name"], "close": index, "volume": volume})
+
+
+def load(folder: Path, start: str = START) -> Quotes:
+    """Downloaded sessions from ``start`` on."""
     wig = pd.read_csv(folder / "wig.csv.gz", parse_dates=["date"]).drop_duplicates("date").sort_values("date")
-    wig = wig[(wig["date"] >= start) & (wig["close"] > 0)]
-    have = wig["date"].map(lambda d: day_path(folder, d).exists())
-    if (~have).mean() > MAX_MISSING:
-        raise ValueError(f"{int((~have).sum())} of {len(wig)} sessions are missing; run the download again to resume")
-    after_gap = set(wig["date"][(~have).shift(1, fill_value=False).to_numpy()])
+    wig = wig[(wig["date"] >= start) & (wig["close"] > 0)].reset_index(drop=True)
+    have = wig["date"].map(lambda d: day_path(folder, d).exists()).astype(bool)
+    if not have.any():
+        raise ValueError(f"no sessions on disk in {folder}")
     rows = pd.concat([pd.read_csv(day_path(folder, d), parse_dates=["date"]) for d in wig["date"][have]], ignore_index=True)
     rows = rows[rows["close"] > 0].dropna(subset=["isin", "close"])
     rows = rows.sort_values(["date", "volume"]).drop_duplicates(["date", "isin"], keep="last")
     rows["company"] = company_ids(rows)
-    rows = rows.drop_duplicates(["date", "company"], keep="last")
-    newest, ended = wig["date"].max(), 0
+    return Quotes(wig, list(wig["date"][~have]), rows.drop_duplicates(["date", "company"], keep="last"))
+
+
+def build_zip(folder: Path, target: Path, start: str = START) -> dict[str, int]:
+    """Combine downloaded sessions into one archive in the Stooq layout."""
+    quotes = load(folder, start)
+    wig, missing = quotes.wig, len(quotes.missing)
+    if missing / len(wig) > MAX_MISSING:
+        raise ValueError(f"{missing} of {len(wig)} sessions are missing; run the download again to resume")
+    newest, companies, ended = wig["date"].max(), 0, 0
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name("tmp_" + target.name)
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("daily/pl/wse indices/wig.txt", _text("WIG", wig["date"], wig["close"], wig["volume"].fillna(0)))
-        for company, part in rows.groupby("company"):
-            part = part.sort_values("date").reset_index(drop=True)
-            index = 100 * (1 + daily_returns(part, after_gap)).cumprod()
-            index = index.clip(lower=1e-6)
-            # close * volume must stay the real turnover in PLN
-            volume = part["close"] * part["volume"].fillna(0) / index
-            archive.writestr(f"daily/pl/wse stocks/{company}.txt", _text(company, part["date"], index, volume))
+        for company, part in quotes.companies():
+            archive.writestr(f"daily/pl/wse stocks/{company}.txt", _text(company, part["date"], part["close"], part["volume"]))
+            companies += 1
             ended += (newest - part["date"].iloc[-1]).days > 90
     tmp.replace(target)
-    return {"sessions": int(have.sum()), "missing": int((~have).sum()), "companies": int(rows["company"].nunique()), "ended": int(ended)}
+    return {"sessions": len(wig) - missing, "missing": missing, "companies": companies, "ended": int(ended)}

@@ -139,6 +139,16 @@ CREATE TABLE IF NOT EXISTS etf_paper (
     PRIMARY KEY (book, signal_date)
 );
 
+-- Monthly target weights of the GPW ranking paper books. Append-only.
+CREATE TABLE IF NOT EXISTS gpw_paper (
+    book        TEXT NOT NULL,      -- ranking | universe
+    signal_date TEXT NOT NULL,
+    decided_at  REAL NOT NULL,      -- epoch seconds; fills come after this moment
+    weights     TEXT NOT NULL,      -- JSON {company id: weight}
+    meta        TEXT NOT NULL,      -- JSON: company names
+    PRIMARY KEY (book, signal_date)
+);
+
 CREATE TABLE IF NOT EXISTS watchlist (
     symbol  TEXT PRIMARY KEY,
     added_ts INTEGER NOT NULL,

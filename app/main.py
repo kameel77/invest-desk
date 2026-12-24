@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, db, etf_paper, execution, fundamentals, market, scanner, signals
+from . import config, db, etf_paper, execution, fundamentals, gpw_paper, market, scanner, signals
 
 logging.basicConfig(
     level=logging.INFO,
@@ -454,6 +454,12 @@ async def equity_curve(limit: int = 500) -> dict[str, Any]:
 def etf_paper_state() -> dict[str, Any]:
     """ETF basket paper books. Read-only; decisions are made by tools.run_etf_paper."""
     return etf_paper.summary()
+
+
+@app.get("/api/gpw-paper")
+def gpw_paper_state() -> dict[str, Any]:
+    """GPW ranking paper books, as of the last run of tools.run_gpw_paper."""
+    return gpw_paper.read_state()
 
 
 # --- static dashboard -----------------------------------------------------

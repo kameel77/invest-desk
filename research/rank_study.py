@@ -38,7 +38,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from statistics import NormalDist
-from typing import Any
+from typing import Any, Iterable
 
 import numpy as np
 import pandas as pd
@@ -113,16 +113,22 @@ def score(universe: pd.DataFrame, driver_columns: list[str], **fold_args) -> tup
                     "months": int(result["date"].nunique())}
 
 
+def choose(scores: pd.Series, held: Iterable[str], holdings: int) -> list[str]:
+    """Names to hold next month. ``scores`` is indexed by symbol. Used by the backtest and the paper account."""
+    pct = scores.rank(pct=True, method="first")
+    keep = [s for s in held if s in pct.index and pct[s] > SELL_BELOW]
+    fresh = pct[(pct > BUY_ABOVE) & ~pct.index.isin(keep)]
+    buys = fresh.sort_values(ascending=False).index[:max(holdings - len(keep), 0)]
+    return keep + list(buys)
+
+
 def simulate(scored: pd.DataFrame, model: str, returns: str = "ret", holdings: int = US.holdings) -> pd.DataFrame:
     """Monthly gross return and turnover of the long-only portfolio."""
     held: dict[str, float] = {}   # weights just before the rebalance
     rows = []
     for date, month in scored.groupby("date", sort=True):
-        ranked = month.assign(pct=month[model].rank(pct=True, method="first")).set_index("symbol")
-        keep = [s for s in held if s in ranked.index and ranked.at[s, "pct"] > SELL_BELOW]
-        fresh = ranked[(ranked["pct"] > BUY_ABOVE) & ~ranked.index.isin(keep)]
-        buys = fresh.sort_values("pct", ascending=False).index[:max(holdings - len(keep), 0)]
-        names = keep + list(buys)
+        ranked = month.set_index("symbol")
+        names = choose(ranked[model], held, holdings)
         weight = 1 / len(names)
         turnover = sum(abs((weight if s in names else 0.0) - held.get(s, 0.0)) for s in set(names) | set(held))
         period = ranked.loc[names, returns]

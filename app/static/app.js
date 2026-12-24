@@ -339,6 +339,25 @@ async function loadEtfPaper() {
   ], Object.entries(d.books).map(([name, b]) => ({ name, ...b })));
 }
 
+async function loadGpwPaper() {
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const d = await api("/api/gpw-paper");
+  $("#gpwPaperHint").textContent = d.started
+    ? `osobny rachunek w PLN, notowania do ${d.last_session}`
+    : "czeka na pierwszą decyzję na początku miesiąca: python -m tools.run_gpw_paper";
+  const names = { ranking: "Ranking (po kosztach)", universe: "Całe uniwersum (bez kosztów)" };
+  const picks = (b) => (b.name === "universe" ? `${Object.keys(b.last_decision.names).length} spółek po równo`
+    : Object.values(b.last_decision.names).map(esc).join(", "));
+  table($("#gpwPaperTable"), [
+    { label: "Rachunek", render: (b) => `<b>${names[b.name]}</b>` },
+    { label: "Equity", num: true, render: (b) => `${fmt(b.equity)} PLN` },
+    { label: "Zwrot", num: true, render: (b) => `<span class="${sign(b.return_pct)}">${pct(b.return_pct)}</span>` },
+    { label: "WIG w tym czasie", num: true, render: (b) => pct(b.wig_return_pct) },
+    { label: "Maks. obsunięcie", num: true, render: (b) => `${fmt(b.max_drawdown_pct)}%` },
+    { label: "Skład", render: (b) => `${picks(b)} <span class="muted">z ${b.last_decision.signal_date}${b.pending ? ", czeka na zamknięcie sesji" : ""}</span>` },
+  ], Object.entries(d.books).map(([name, b]) => ({ name, ...b })));
+}
+
 window.closePos = async (sym) => {
   if (!confirm(`Zamknij pozycję ${sym}?`)) return;
   const r = await api("/api/orders", { method: "POST", body: JSON.stringify({ symbol: sym, side: "SELL" }) });
@@ -788,7 +807,7 @@ $("#btnAddSymbol").onclick = async () => {
 };
 
 async function refreshAll() {
-  await Promise.allSettled([loadAccount(), loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadMarket(), loadAnalytics(), loadAnalysis()]);
+  await Promise.allSettled([loadAccount(), loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadGpwPaper(), loadMarket(), loadAnalytics(), loadAnalysis()]);
 }
 
 (async function init() {
@@ -801,7 +820,7 @@ async function refreshAll() {
       $$("#colorSeg .seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.color === saved));
     } catch (e) { /* localStorage unavailable */ }
     await loadAccount();
-    await Promise.allSettled([loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadMarket(), loadAnalytics(), loadAnalysis()]);
+    await Promise.allSettled([loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadGpwPaper(), loadMarket(), loadAnalytics(), loadAnalysis()]);
   } catch (e) { toast("Błąd startu: " + e.message, true); }
   setInterval(() => { loadAccount().catch(() => {}); }, 30000);
   setInterval(() => { if ($("#view-market").classList.contains("active")) loadMarket().catch(() => {}); }, 60000);

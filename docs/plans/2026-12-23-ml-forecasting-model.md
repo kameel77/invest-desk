@@ -557,3 +557,23 @@ Zapisane przed uruchomieniem testu rankingu.
 - Spadek -69% nie pasuje do profilu ryzyka z celem 10% zmienności. Ranking wybiera spółki, nie chroni przed rynkiem.
 - Mediana dziennego obrotu spółki w uniwersum to ok. 190 tys. zł, najmniejsze ok. 44 tys. zł. Strategia nadaje się tylko dla małego kapitału.
 - Skarbiec od 2023-10 pozostaje nieużywany.
+
+### 15.4. Paper trading rankingu GPW: zapisany wyjątek od reguły (2026-12-24)
+
+**Decyzja właściciela:** ranking GPW trafia do paper tradingu, mimo że test z 15.3 ma werdykt NIEWAŻNY. Próg 2% i werdykt pozostają bez zmian. To obserwacja na papierze, nie podstawa do inwestowania.
+
+`app/gpw_paper.py` i `tools/run_gpw_paper.py`, uruchamiane też z `run_daily.sh`:
+
+- **Ranking:** composite, zasady z 12.5 (`rank_study.GPW`): 150 spółek po 20 największych, do 20 pozycji, 0,50% kosztu na stronę, 100 000 PLN. Wybór liczy ta sama funkcja co backtest (`rank_study.choose`).
+- **Portfel porównawczy:** wszystkie 150 spółek po równo, bez kosztów. Obok zwrot WIG.
+- **Bez podglądania:** decyzja zapisuje się raz w miesiącu, w pierwszych 10 dniach, na danych z końca poprzedniego miesiąca; realizacja na zamknięciu następnej sesji. Zapisanych decyzji nie da się nadpisać. Przy brakujących sesjach decyzja nie zapada. Pominięty miesiąc oznacza brak zmian w obu portfelach.
+- **Uproszczenia:** ułamkowe akcje, brak wpływu zleceń na kurs, dywidendy bez podatku; spółka bez notowań zostaje po ostatnim kursie.
+
+**Zgodność z backtestem [F]:** odtworzenie 31 miesięcy (sygnały 2021-01 – 2023-07, przed skarbcem): te same spółki co miesiąc, zwrot +77,9% wobec +78,3% w teście, uniwersum identyczne (+34,6%). Różnica wynika ze sposobu naliczania kosztów. To kontrola kodu, nie nowy dowód skuteczności.
+
+**Jak to oceniać, zapisane przed startem:**
+
+- Miarą jest nadwyżka rankingu nad portfelem porównawczym, nie sam zysk.
+- Przegląd po 12 miesiącach. Jeśli ranking przegra z uniwersum o więcej niż 21 pp (najgorszy rok w teście), zamykamy temat.
+- Sam dobry rok niczego nie dowodzi. Różnica waha się o ok. 13 pp rocznie, więc przy przewadze 7,6 pp potrzeba ok. 8 lat, żeby odróżnić ją od przypadku **[S]**. Papier sprawdza wykonalność i wyłapuje duże rozjazdy.
+- Reguł nie zmieniamy w trakcie. Zmiana oznacza nowy rachunek od zera.

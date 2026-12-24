@@ -531,6 +531,7 @@ app/
   signals.py     wskaźniki, scoring, sizing
   execution.py   paper trading: prowizje, slippage, stop-y, equity
   etf_paper.py   osobny rachunek papierowy koszyka ETF (M1), decyzja raz w miesiącu
+  gpw_paper.py   osobny rachunek papierowy rankingu GPW, decyzja raz w miesiącu
   scanner.py     pełen przebieg: dane → analiza → sygnały → wykonanie → snapshot
   backtest.py    symulacja bez look-ahead + sweep parametrów
   context.py     reżim indeksu, momentum relatywne, VIX (bramka wejścia)
@@ -539,7 +540,7 @@ app/
   main.py        FastAPI + cykl skanowania w tle
   static/        dashboard (vanilla JS, bez build stepu): app, fundamentals,
                  analytics, backtest
-research/        badania ML: dane, model ryzyka, walidacja (używa ich tools/run_etf_paper)
+research/        badania ML: dane, model ryzyka, walidacja (używają ich tools/run_etf_paper i tools/run_gpw_paper)
 tools/           diagnostyka i zadania automatyczne (patrz niżej)
 reports/         raporty dziennych testów (latest.md, latest.json)
 data/trading.db  baza (tworzona automatycznie)
@@ -566,6 +567,7 @@ wymagają dodatkowych pakietów: `pip install -r requirements-research.txt`.
 .venv/bin/python -m tools.research_fetch                 # dane makro: FRED, Fed, NBP
 .venv/bin/python -m tools.run_risk_model --refresh       # model ryzyka na koszyku ETF
 .venv/bin/python -m tools.run_etf_paper                  # paper trading koszyka ETF z modelem ryzyka (też w run_daily.sh)
+.venv/bin/python -m tools.run_gpw_paper                  # paper trading rankingu GPW (też w run_daily.sh)
 .venv/bin/python -m tools.run_rank_test data/stooq/d_us_txt.zip  # test rankingu spółek US
 .venv/bin/python -m tools.run_rank_test data/stooq/d_pl_txt.zip --market gpw  # małe i średnie spółki GPW
 .venv/bin/python -m tools.run_factor_test                # klasyczny ranking na danych CRSP (wynik: odpada)
