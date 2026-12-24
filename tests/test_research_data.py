@@ -162,3 +162,22 @@ def test_yahoo_history_round_trips_through_the_stooq_reader(tmp_path):
     frame = stooq.parse(files["us stocks/aaa.us.txt"])
     assert frame["close"].tolist() == [50.0, 51.0]
     assert (frame["close"] * frame["volume"]).tolist() == [100_000.0, 204_000.0]  # real turnover
+
+
+def test_stalled_download_is_retried(monkeypatch):
+    from research.data import sources
+    monkeypatch.setattr(sources, "RETRY_PAUSE", 0)
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) < 3:
+            raise httpx.ReadTimeout("stalled", request=request)
+        return httpx.Response(200, text="observation_date,VIXCLS\n2026-01-02,15.0\n")
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert sources.fetch_fred("VIXCLS", client).tolist() == [15.0]
+        calls.clear()
+        monkeypatch.setattr(sources, "ATTEMPTS", 2)
+        with pytest.raises(httpx.ReadTimeout):
+            sources.fetch_fred("VIXCLS", client)

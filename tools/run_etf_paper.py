@@ -34,7 +34,7 @@ def refresh_prices() -> None:
 
 
 def refresh_macro() -> None:
-    with httpx.Client(timeout=30, follow_redirects=True, headers={"User-Agent": config.USER_AGENT}) as client:
+    with httpx.Client(timeout=15, follow_redirects=True, headers={"User-Agent": config.USER_AGENT}) as client:
         for series_id in risk_forecast.MACRO_SERIES:
             store.save_macro(CATALOG[series_id], sources.fetch(CATALOG[series_id], client))
 

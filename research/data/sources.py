@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import time
 
 import httpx
 import pandas as pd
@@ -17,6 +18,20 @@ EBP_CSV = "https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv"
 NBP_RATES = "https://api.nbp.pl/api/exchangerates/rates/a/{code}/{start}/{end}/"
 NBP_FIRST_DAY = dt.date(2002, 1, 2)
 NBP_MAX_DAYS = 360  # the API rejects ranges longer than 367 days
+ATTEMPTS = 3
+RETRY_PAUSE = 2.0
+
+
+def _get(client: httpx.Client, url: str, **kwargs) -> httpx.Response:
+    """GET with retries for stalled connections. FRED sometimes hangs, then answers at once."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return client.get(url, **kwargs)
+        except httpx.TransportError:
+            if attempt == ATTEMPTS:
+                raise
+            time.sleep(RETRY_PAUSE)
+    raise AssertionError("unreachable")
 
 
 def _clean(dates, values, name: str) -> pd.Series:
@@ -36,7 +51,7 @@ def _csv(text: str, name: str) -> pd.DataFrame:
 
 
 def fetch_fred(series_id: str, client: httpx.Client) -> pd.Series:
-    resp = client.get(FRED_CSV, params={"id": series_id})
+    resp = _get(client, FRED_CSV, params={"id": series_id})
     resp.raise_for_status()
     frame = _csv(resp.text, series_id)
     if series_id not in frame.columns:
@@ -45,7 +60,7 @@ def fetch_fred(series_id: str, client: httpx.Client) -> pd.Series:
 
 
 def fetch_ebp(client: httpx.Client) -> pd.Series:
-    resp = client.get(EBP_CSV)
+    resp = _get(client, EBP_CSV)
     resp.raise_for_status()
     frame = _csv(resp.text, "EBP")
     return _clean(frame["date"], frame["ebp"], "EBP")
@@ -59,7 +74,7 @@ def fetch_nbp(code: str, client: httpx.Client, start: dt.date = NBP_FIRST_DAY,
     cursor = start
     while cursor <= end:
         stop = min(cursor + dt.timedelta(days=NBP_MAX_DAYS), end)
-        resp = client.get(NBP_RATES.format(code=code.lower(), start=cursor, end=stop),
+        resp = _get(client, NBP_RATES.format(code=code.lower(), start=cursor, end=stop),
                           params={"format": "json"})
         if resp.status_code != 404:  # 404 means no fixing in this window
             resp.raise_for_status()
