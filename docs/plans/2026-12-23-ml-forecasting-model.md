@@ -612,3 +612,21 @@ Zakładka „Mój portfel” pokazuje, jak mocno może wahać się portfel wła�
 - „Najgorszy miesiąc” i „najgłębszy spadek” liczą dzisiejszy skład na najwyżej 5 latach notowań, więc nie obejmują 2008 ani 2020 roku.
 - Zależności od miedzi, ropy, złota, walut i obligacji USA to historia, nie prognoza. Widać tylko wyraźne (|t| ≥ 3). Węgla brak: Yahoo przestało go notować pod koniec 2025.
 - Pozycje są w lokalnej bazie i jej kopiach. Do Yahoo trafiają tylko symbole, bez liczby sztuk. Aplikacja nie ma logowania, więc nie należy wystawiać jej do sieci (`TD_HOST`).
+
+---
+
+## 18. Strategia do prowadzenia: ranking GPW z hamulcem ryzyka (2026-12-25)
+
+**Cel właściciela:** strategia do realnego prowadzenia, z aplikacją, która podpowiada ruchy na prawdziwych danych.
+
+### 18.1. Zasady zapisane przed pierwszym uruchomieniem
+
+Pełny opis w `research/strategy_study.py`. Jedna strategia, bez wariantów:
+
+- **Wybór spółek:** ranking composite bez żadnej zmiany (`rank_study.GPW`).
+- **Hamulec raz w miesiącu:** gdy WIG kończy miesiąc poniżej średniej z 10 miesięcy, wszystko w gotówce. W innym wypadku udział akcji = 16% / prognoza wahań portfela, najwyżej 100%. Zmiany udziału poniżej 20 punktów pomijamy.
+- Gotówka bez odsetek, koszt 0,50% na stronę.
+
+Okresy otwierane po kolei, następny tylko po zaliczeniu poprzedniego: znany (2005-01 – 2023-08), nietknięty wczesny (przed 2005) i skarbiec (po 2023-08), jeden raz.
+
+**Znane słabości, których zaliczenie nie naprawia:** ranking ma formalny werdykt NIEWAŻNY (próg 2% z 15.3) i DSR 0,80 wobec wymaganego 0,95. Siedem nietkniętych lat może przewagę obalić, ale nie dowieść (błąd ok. 5 pp rocznie).
