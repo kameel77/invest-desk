@@ -564,6 +564,7 @@ wymagają dodatkowych pakietów: `pip install -r requirements-research.txt`.
 .venv/bin/python -m tools.research_fetch                 # dane makro: FRED, Fed, NBP
 .venv/bin/python -m tools.run_risk_model --refresh       # model ryzyka na koszyku ETF
 .venv/bin/python -m tools.run_rank_test data/stooq/d_us_txt.zip  # test rankingu spółek US
+.venv/bin/python -m tools.run_factor_test                # klasyczny ranking na danych CRSP (wynik: odpada)
 ```
 
 ## Dobre praktyki przy rozbudowie

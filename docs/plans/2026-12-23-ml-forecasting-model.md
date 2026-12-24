@@ -1,7 +1,7 @@
 # Model ML do prognozowania rynku: dane, trening, oczekiwania, bramki
 
 **Data:** 2026-12-23
-**Status:** faza 1 w toku (sekcja 11)
+**Status:** model ryzyka przeszedł, ranking dużych spółek US odpadł (sekcja 12)
 **Zakres:** badanie i paper trading. Dokument nie jest rekomendacją inwestycyjną.
 
 Oznaczenia: **[F]** fakt sprawdzony w źródle lub w repo, **[Z]** założenie, **[O]** moja ocena.
@@ -327,7 +327,7 @@ Koszty i bramki wspólne z `app/costs.py` i `tools/run_hypotheses.py`. Zależno�
 
 **Nie sprawdzono na żywo:** pobierania z FRED, Fed, NBP i Yahoo oraz prawdziwych plików Stooq. Środowisko, w którym powstał kod, nie ma do nich dostępu; testy używają podstawionych odpowiedzi.
 
-### Test rankingu: gotowy, czeka na dane
+### Test rankingu: opis (wyniki w sekcji 12)
 
 `python -m tools.run_rank_test data/stooq/d_us_txt.zip` (plik U.S. ze Stooq). Zasady i kryteria są w `research/rank_study.py` i trafiły do repo przed uruchomieniem na danych rynkowych.
 
@@ -348,4 +348,52 @@ Koszty i bramki wspólne z `app/costs.py` i `tools/run_hypotheses.py`. Zależno�
 
 Przy szansie wyjściowej 15% zaliczony test podnosi ją do ok. 35%, a niezaliczony obniża do ok. 7% **[O]**. Brak upadłych spółek w archiwum dodatkowo zawyża wynik. Zaliczenie uzasadnia więc zakup danych, a nie inwestowanie.
 
-**Zostało w fazie 1:** pobranie i kontrola Stooq, przebieg modelu ryzyka na koszyku ETF, przebieg testu rankingu. Pobierania pozycji CFTC jeszcze nie ma.
+---
+
+## 12. Wyniki na danych rynkowych (2026-12-24)
+
+### 12.1. Model ryzyka na koszyku ETF: GO [F]
+
+SPY, TLT, GLD, EEM, DBC. Test 2012-12 – 2023-10, 130 okresów, ostatnie 3 lata nieużyte.
+
+| Model | QLIKE | Różnica do EWMA, 90% CI |
+|---|---|---|
+| EWMA | 0,305 | |
+| Zmienność z 60 dni (dziś w M1) | 0,351 | [-0,020; +0,143] |
+| HAR | 0,270 | [-0,063; -0,011] |
+| **HAR + VIX i spread kredytowy (wybrany)** | **0,250** | **[-0,085; -0,031]** |
+
+3 z 3 kryteriów. Dane makro istotnie poprawiają prognozę ryzyka. Zmienność portfela 10,4% przy celu 10%. **Obsunięcia nie poprawiają się** (-21,7% wobec -19,9% przy stałym udziale o tej samej zmienności), więc model trzyma profil ryzyka, ale nie zwiększa zysku.
+
+### 12.2. Ranking na dzisiejszych spółkach S&P 500 i S&P 600: wynik nieważny [F]
+
+Stooq odrzuca połączenia ze środowiska badawczego, więc użyto Yahoo (1075 spółek, `tools/fetch_us_stocks.py`). Regresja pokazała 19,5% rocznie wobec 9,1% SPY i +5,9 pp nad uniwersum, formalnie 3 z 3 kryteriów. To artefakt:
+
+- W próbie są tylko spółki, które dziś należą do indeksu. Na **losowym rynku bez żadnej przewidywalności** taka próba dawała regresji średnio +14 pp rocznie i zaliczała test w 21 z 21 symulacji. Pełna próba: 0 z 21.
+- Najsilniejszą cechą była mała płynność (+10,7 pp), czyli kupowanie małych spółek, o których z góry wiadomo, że trafią do indeksu. Bez niej przewaga regresji przestaje być istotna (+3,0 pp, CI od -1,5 do +7,4).
+- Średnia rang bez uczenia przegrała z uniwersum o 5,5 pp.
+
+Program odrzuca teraz takie dane, a placebo jest stałym testem. Warunek dodano po pierwszym przebiegu; może on tylko zaostrzyć werdykt.
+
+### 12.3. Klasyczny ranking na danych z upadłymi spółkami: ODPADA [F]
+
+Portfele Kennetha Frencha z bazy CRSP, duże spółki US, 2006-01 – 2023-10, ostatnie 3 lata nieużyte. Zasady zapisane w `research/factor_study.py` przed pobraniem danych.
+
+| Portfel | CAGR | Maks. obsunięcie | Nadwyżka nad rynkiem | 90% CI |
+|---|---|---|---|---|
+| Trend | 7,7% | -52% | -1,1 pp | [-4,1; +1,7] |
+| Niska zmienność | 10,0% | -36% | +0,2 pp | [-3,0; +3,5] |
+| Tania wycena | 5,9% | -63% | -1,8 pp | [-6,6; +3,1] |
+| Rentowność | 11,2% | -46% | +1,8 pp | [+0,6; +3,0] |
+| Niskie inwestycje | 9,4% | -55% | +0,4 pp | [-2,1; +3,0] |
+| **Wszystkie razem (test właściwy)** | **9,1%** | **-50%** | **-0,1 pp** | **[-1,6; +1,4]** |
+| Rynek | 9,2% | -50% | | |
+
+0 z 3 kryteriów. Rentowność wygląda najlepiej, ale wybrano by ją po fakcie z pięciu; po korekcie na liczbę prób DSR = 0,88, poniżej progu 0,95. To najwyżej hipoteza do sprawdzenia w przód. Test obejmuje klasyczny ranking, nie modele uczone; te wymagałyby płatnych danych.
+
+### 12.4. Decyzje [O]
+
+1. **Nie wdrażać rankingu dużych spółek US i nie kupować Sharadar.** Szansę na opłacalną przewagę oceniam teraz na ok. 5%.
+2. **Model ryzyka jest kandydatem do wdrożenia** zamiast zmienności z 60 dni, najpierw w paper tradingu.
+3. **Otwarta pozostaje jedna hipoteza rankingu: małe i średnie spółki GPW** (sekcja 5.3). Wymaga pliku Poland ze Stooq, pobranego ręcznie do 31 grudnia. Najpierw `tools/verify_stooq.py`: jeśli nie ma w nim wycofanych spółek, testu nie da się zrobić uczciwie.
+4. Rdzeń portfela bez zmian: szeroki ETF.
