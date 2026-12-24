@@ -397,3 +397,25 @@ Portfele Kennetha Frencha z bazy CRSP, duże spółki US, 2006-01 – 2023-10, o
 2. **Model ryzyka jest kandydatem do wdrożenia** zamiast zmienności z 60 dni, najpierw w paper tradingu.
 3. **Otwarta pozostaje jedna hipoteza rankingu: małe i średnie spółki GPW** (sekcja 5.3). Wymaga pliku Poland ze Stooq, pobranego ręcznie do 31 grudnia. Najpierw `tools/verify_stooq.py`: jeśli nie ma w nim wycofanych spółek, testu nie da się zrobić uczciwie.
 4. Rdzeń portfela bez zmian: szeroki ETF.
+
+### 12.5. Test GPW: gotowy, zasady zapisane przed danymi (2026-12-24)
+
+```bash
+.venv/bin/python -m tools.verify_stooq data/stooq/d_pl_txt.zip
+.venv/bin/python -m tools.run_rank_test data/stooq/d_pl_txt.zip --market gpw
+```
+
+- 150 spółek o najwyższych obrotach po pominięciu 20 największych, dane od 2000 roku, do 20 pozycji.
+- Koszt 0,50% na stronę **[Z]**: zerowa prowizja, ale szerokie spready. Do sprawdzenia na prawdziwych zleceniach.
+- Odniesienie: równoważone uniwersum i indeks WIG. Kryteria, skarbiec i wymóg spółek wycofanych jak w teście US.
+- To jedna hipoteza. Jeśli odpadnie, nie próbujemy innych przedziałów wielkości ani kosztów.
+
+Jak często test przepuszcza ranking (60 symulacji na wiersz, uproszczony rynek o obrocie 1,9x rocznie):
+
+| Średnia przewaga nad uniwersum po kosztach | Zalicza |
+|---|---|
+| -1,6 pp (ranking bez wartości) | 10% |
+| +1,8 pp | 32% |
+| +5,3 pp | 93% |
+
+Zaliczenie uzasadnia więc kontrolę danych i paper trading, nie inwestowanie. Małej przewagi test zwykle nie wykryje.

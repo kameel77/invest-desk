@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import zipfile
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
@@ -14,6 +15,8 @@ from research import rank_study
 from research.data import monthly
 from research.models.ranker import PRICE_SIGNS, rank_columns
 from research.validation import trials
+
+SMALL = replace(rank_study.US, size=300)
 
 CAL = pd.bdate_range("2004-01-01", "2010-12-31")
 
@@ -109,6 +112,15 @@ def test_universe_keeps_the_most_traded():
     assert set(got["symbol"]) == {"S7", "S8", "S9"} and len(got) == 9
 
 
+def test_polish_universe_skips_the_largest_and_early_years():
+    panel, _ = fake_panel(0, months=3, stocks=10)
+    panel["dollar_volume"] = np.tile(np.arange(1, 11), 3)
+    days = sorted(panel["date"].unique())
+    spec = replace(rank_study.GPW, skip_top=2, size=3, start=str(pd.Timestamp(days[1]).date()))
+    got = rank_study.select_universe(panel, spec)
+    assert set(got["symbol"]) == {"S5", "S6", "S7"} and sorted(got["date"].unique()) == days[1:]
+
+
 def test_ranks_are_centred_and_missing_is_neutral():
     x = pd.DataFrame({"date": [1, 1, 1, 1], "a": [1.0, 2.0, 3.0, np.nan]})
     assert rank_columns(x, ["a"])["a"].iloc[3] == 0
@@ -131,9 +143,9 @@ def test_portfolio_accounting_and_sell_buffer():
 
 
 def test_planted_edge_is_found_and_noise_is_not_significant():
-    found = rank_study.run(*fake_panel(edge=0.03), universe_size=300)
+    found = rank_study.run(*fake_panel(edge=0.03), spec=SMALL)
     assert found["go"] and found["models"][found["selected"]]["deflated_sharpe"] > 0.95
-    noise = rank_study.run(*fake_panel(edge=0.0), universe_size=300)
+    noise = rank_study.run(*fake_panel(edge=0.0), spec=SMALL)
     assert noise["models"][noise["selected"]]["deflated_sharpe"] < 0.95
 
 
@@ -158,28 +170,32 @@ def test_repeating_a_run_does_not_inflate_the_trial_count(tmp_path):
     assert trials.count_variants("rank", a, path=path) == 5
 
 
-def test_command_line_run_from_archive(tmp_path, monkeypatch, capsys):
-    """End to end from a zip, with a tiny market."""
+@pytest.mark.parametrize("market, bench, bench_folder, folder, extra", [
+    ("us", "SPY.US", "nyse etfs", "nasdaq stocks/1", 0),
+    ("gpw", "WIG", "wse indices", "wse stocks", 20),
+])
+def test_command_line_run_from_archive(tmp_path, monkeypatch, capsys, market, bench, bench_folder, folder, extra):
+    """End to end from a zip, with a tiny market. Other instrument types are ignored."""
     from tools import run_rank_test
     days = pd.bdate_range("2004-01-01", "2014-12-31")
     path = tmp_path / "d_us_txt.zip"
     head = "<TICKER>,<PER>,<DATE>,<TIME>,<OPEN>,<HIGH>,<LOW>,<CLOSE>,<VOL>,<OPENINT>\n"
     with zipfile.ZipFile(path, "w") as z:
-        for i in range(31):
+        for i in range(32 + extra):
             d = daily(i, days)
-            ticker = "SPY.US" if i == 0 else f"T{i}.US"
-            folder = "nyse etfs" if i == 0 else "nasdaq stocks/1"
+            ticker = bench if i == 0 else f"T{i}"
+            where = {0: bench_folder, 1: "nc bonds"}.get(i, folder)
             text = "".join(f"{ticker},D,{t:%Y%m%d},000000,{c:.4f},{c:.4f},{c:.4f},{c:.4f},{v},0\n"
                            for t, c, v in zip(d["date"], d["close"], d["volume"]))
-            z.writestr(f"data/daily/us/{folder}/{ticker.lower()}.txt", head + text)
+            z.writestr(f"data/daily/{where}/{ticker.lower()}.txt", head + text)
     log = tmp_path / "trials.jsonl"
     log_trial, count = trials.log_trial, trials.count_variants
     monkeypatch.setattr(trials, "log_trial", lambda f, p, r: log_trial(f, p, r, log))
     monkeypatch.setattr(trials, "count_variants", lambda f, p: count(f, p, log))
-    monkeypatch.setattr("sys.argv", ["run_rank_test", str(path)])
+    monkeypatch.setattr("sys.argv", ["run_rank_test", str(path), "--market", market])
     run_rank_test.main()
     out = capsys.readouterr().out
-    assert "Wynik: NIEWAŻNY" in out
+    assert "Wynik: NIEWAŻNY" in out and "śr. 30 spółek" in out and bench in out
     run_rank_test.main()  # second run reads the cache
     assert "Czytam archiwum" not in capsys.readouterr().out
     assert trials.count_variants("rank", None) == 3
@@ -214,8 +230,8 @@ def random_market(survivors_only: bool, seed: int = 0, stocks: int = 1500, month
 
 def test_survivors_only_sample_fakes_an_edge_and_is_refused():
     """The reason for the data requirement: luck looks like skill among survivors."""
-    honest = rank_study.run(*random_market(survivors_only=False), universe_size=300)
-    biased = rank_study.run(*random_market(survivors_only=True), universe_size=300)
+    honest = rank_study.run(*random_market(survivors_only=False), spec=SMALL)
+    biased = rank_study.run(*random_market(survivors_only=True), spec=SMALL)
     assert not all(honest["checks"].values())
     assert all(biased["checks"].values()) and biased["models"]["ridge"]["vs_universe"]["annual"] > 0.05
     assert not biased["data_ok"] and not biased["go"]

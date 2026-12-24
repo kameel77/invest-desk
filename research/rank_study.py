@@ -21,6 +21,13 @@ that lose fewer than 2% of companies a year cannot pass. On a random market with
 nothing to predict, a sample of today's index members passed the three criteria
 in 21 of 21 simulations; the full sample passed in 0 of 21.
 
+The Polish variant (``GPW``) tests small and mid caps, the hypothesis from section
+5.3 of the plan. Its rules were fixed on 2026-12-24, before any Polish data was
+available: from 2000 on, the 150 most traded companies after the 20 largest, up to
+20 holdings, 0.50% cost per side for wide spreads, the WIG index as the ETF
+benchmark. Everything else, criteria included, is the same as above. It is one
+hypothesis: no other size band or cost level is to be tried if it fails.
+
 Passing proves nothing by itself: free archives tend to omit failed companies,
 which flatters the result against an ETF. It only justifies paying for proper
 data. Failing means no money is spent; see ``research/data/yahoo.py`` for why a
@@ -29,6 +36,7 @@ survivors-only sample is not favourable in every respect.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from statistics import NormalDist
 from typing import Any
 
@@ -40,15 +48,39 @@ from .models.ranker import PRICE_SIGNS, Composite, Lgbm, Ridge, rank_columns
 from .validation.metrics import block_bootstrap_mean, max_drawdown
 from .validation.walkforward import iter_splits, make_folds
 
-UNIVERSE_SIZE = 1000
-HOLDINGS = 50
 BUY_ABOVE = 0.90
 SELL_BELOW = 0.70
-COST_PER_SIDE = 0.0010
 DELISTING_LOSS = 0.30   # stress: extra loss when quotes end while a stock is held
 RETURN_CAP = 2.0        # a +200% month is more often a data error than a gain
 MIN_ENDED_PER_YEAR = 0.02
 MONTHS = 12
+
+
+@dataclass(frozen=True)
+class Market:
+    """What differs between markets. ``skip_top`` leaves out the most traded companies."""
+    benchmark: str
+    category: str
+    size: int
+    holdings: int
+    cost_per_side: float
+    skip_top: int = 0
+    start: str | None = None
+
+
+US = Market(benchmark="SPY.US", category="stocks", size=1000, holdings=50, cost_per_side=0.0010)
+GPW = Market(benchmark="WIG", category="wse stocks", size=150, holdings=20, cost_per_side=0.0050,
+             skip_top=20, start="2000-01-01")
+
+
+def select_universe(panel: pd.DataFrame, spec: Market) -> pd.DataFrame:
+    if spec.start:
+        panel = panel[panel["date"] >= spec.start]
+    chosen = monthly.universe(panel, spec.skip_top + spec.size)
+    if not spec.skip_top:
+        return chosen
+    rank = chosen.groupby("date")["dollar_volume"].rank(ascending=False, method="first")
+    return chosen[rank > spec.skip_top].reset_index(drop=True)
 
 
 def candidates(driver_columns: list[str]) -> dict[str, Any]:
@@ -81,7 +113,7 @@ def score(universe: pd.DataFrame, driver_columns: list[str], **fold_args) -> tup
                     "months": int(result["date"].nunique())}
 
 
-def simulate(scored: pd.DataFrame, model: str, returns: str = "ret") -> pd.DataFrame:
+def simulate(scored: pd.DataFrame, model: str, returns: str = "ret", holdings: int = US.holdings) -> pd.DataFrame:
     """Monthly gross return and turnover of the long-only portfolio."""
     held: dict[str, float] = {}   # weights just before the rebalance
     rows = []
@@ -89,7 +121,7 @@ def simulate(scored: pd.DataFrame, model: str, returns: str = "ret") -> pd.DataF
         ranked = month.assign(pct=month[model].rank(pct=True, method="first")).set_index("symbol")
         keep = [s for s in held if s in ranked.index and ranked.at[s, "pct"] > SELL_BELOW]
         fresh = ranked[(ranked["pct"] > BUY_ABOVE) & ~ranked.index.isin(keep)]
-        buys = fresh.sort_values("pct", ascending=False).index[:HOLDINGS - len(keep)]
+        buys = fresh.sort_values("pct", ascending=False).index[:max(holdings - len(keep), 0)]
         names = keep + list(buys)
         weight = 1 / len(names)
         turnover = sum(abs((weight if s in names else 0.0) - held.get(s, 0.0)) for s in set(names) | set(held))
@@ -135,9 +167,9 @@ def _summary(net: pd.Series) -> dict[str, float]:
 
 
 def run(panel: pd.DataFrame, market: pd.DataFrame, previous_trials: int = 0,
-        universe_size: int = UNIVERSE_SIZE, **fold_args) -> dict[str, Any]:
+        spec: Market = US, **fold_args) -> dict[str, Any]:
     drivers = [c for c in panel.columns if c.startswith("drv_")]
-    chosen = monthly.universe(panel, universe_size)
+    chosen = select_universe(panel, spec)
     scored, info = score(chosen, drivers, **fold_args)
     scored["ret"] = scored["fwd_ret"].clip(upper=RETURN_CAP)
     scored["ret_stress"] = np.where(scored["ended"], (1 + scored["ret"]) * (1 - DELISTING_LOSS) - 1, scored["ret"])
@@ -148,14 +180,14 @@ def run(panel: pd.DataFrame, market: pd.DataFrame, previous_trials: int = 0,
         raise ValueError("benchmark has gaps in the test period")
     names = list(candidates(drivers))
     trials = previous_trials + len(names)
-    sims = {n: simulate(scored, n) for n in names}
-    net = {n: s["gross"] - s["turnover"] * COST_PER_SIDE for n, s in sims.items()}
+    sims = {n: simulate(scored, n, holdings=spec.holdings) for n in names}
+    net = {n: s["gross"] - s["turnover"] * spec.cost_per_side for n, s in sims.items()}
 
     models = {}
     for n in names:
         ic = scored.groupby("date")[[n, "ret"]].apply(lambda g: g[n].corr(g["ret"], method="spearman"))
-        stress = simulate(scored, n, "ret_stress")
-        stress_net = stress["gross"] - stress["turnover"] * COST_PER_SIDE
+        stress = simulate(scored, n, "ret_stress", spec.holdings)
+        stress_net = stress["gross"] - stress["turnover"] * spec.cost_per_side
         models[n] = {
             **_summary(net[n]),
             "ic": float(ic.mean()),
@@ -163,7 +195,7 @@ def run(panel: pd.DataFrame, market: pd.DataFrame, previous_trials: int = 0,
             "names": float(sims[n]["names"].mean()),
             "vs_universe": excess_stats(net[n] - ew),
             "vs_etf": excess_stats(net[n] - etf),
-            "vs_universe_cost2x": float((sims[n]["gross"] - 2 * COST_PER_SIDE * sims[n]["turnover"] - ew).mean() * MONTHS),
+            "vs_universe_cost2x": float((sims[n]["gross"] - 2 * spec.cost_per_side * sims[n]["turnover"] - ew).mean() * MONTHS),
             "vs_universe_delisting_stress": float(
                 (stress_net - scored.groupby("date")["ret_stress"].mean()).mean() * MONTHS),
             "deflated_sharpe": deflated_sharpe(net[n] - ew, trials),
