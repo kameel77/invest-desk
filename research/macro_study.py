@@ -45,14 +45,14 @@ HOLDINGS = 10
 COST_PER_SIDE = 0.0010
 
 
-def monthly_drivers(point_in_time: bool) -> pd.DataFrame:
+def monthly_drivers(point_in_time: bool, drivers: dict[str, tuple[str, bool]] | None = None) -> pd.DataFrame:
     """Month-end levels (logs where relevant).
 
     ``point_in_time`` uses what had been published by the month end; otherwise
     the values observed in that month, which suits the descriptive part.
     """
     out = {}
-    for name, (series_id, log) in DRIVERS.items():
+    for name, (series_id, log) in (drivers or DRIVERS).items():
         frame = store.load_macro(series_id)
         if point_in_time:
             ends = pd.date_range(frame["date"].min(), frame["date"].max(), freq="ME")
@@ -93,10 +93,11 @@ def influence(relative: pd.DataFrame, changes: pd.DataFrame) -> dict[str, Any]:
                       "helped": {k: float(v) for k, v in order.tail(3)[::-1].items()}}
     return {"start": str(z.index[0]), "end": str(z.index[-1]), "median_r2": float(np.median(list(r2.values()))),
             "best_r2": dict(sorted(((k, float(v)) for k, v in r2.items()), key=lambda p: -p[1])[:5]),
-            "drivers": drivers}
+            "drivers": drivers, "effect": e, "tstat": t, "r2": pd.Series(r2)}
 
 
-def rank_industries(industries: pd.DataFrame, market: pd.Series, changes: pd.DataFrame) -> dict[str, Any]:
+def rank_industries(industries: pd.DataFrame, market: pd.Series, changes: pd.DataFrame,
+                    holdings: int = HOLDINGS, cost_per_side: float = COST_PER_SIDE) -> dict[str, Any]:
     relative = industries.sub(market, axis=0)
     months = changes.dropna().index.intersection(relative.index)
     held: pd.Series = pd.Series(dtype=float)
@@ -106,17 +107,17 @@ def rank_industries(industries: pd.DataFrame, market: pd.Series, changes: pd.Dat
         y = relative.loc[window].dropna(axis=1)
         coef = _ols(changes.loc[window].to_numpy(), y.to_numpy())
         score = pd.Series(changes.loc[months[i]].to_numpy() @ coef[1:], index=y.columns)
-        picks = score.nlargest(HOLDINGS).index
-        weight = pd.Series(1 / HOLDINGS, index=picks)
+        picks = score.nlargest(holdings).index
+        weight = pd.Series(1 / holdings, index=picks)
         turnover = weight.sub(held, fill_value=0).abs().sum()
         returns = industries.loc[target, picks]
         gross = float(returns.mean())
         held = weight * (1 + returns) / (1 + gross)
         rows.append((target, gross, turnover, industries.loc[target, y.columns].mean(), market[target]))
     r = pd.DataFrame(rows, columns=["month", "gross", "turnover", "equal", "market"]).set_index("month")
-    net = r["gross"] - r["turnover"] * COST_PER_SIDE
+    net = r["gross"] - r["turnover"] * cost_per_side
     vs_equal, vs_market = excess_stats(net - r["equal"]), excess_stats(net - r["market"])
-    cost2x = float((net - r["turnover"] * COST_PER_SIDE - r["equal"]).mean() * MONTHS)
+    cost2x = float((net - r["turnover"] * cost_per_side - r["equal"]).mean() * MONTHS)
     checks = {"1_beats_industries_and_market": vs_equal["annual"] > 0 and vs_market["annual"] > 0,
               "2_beats_industries_both_halves": min(vs_equal["halves"]) > 0,
               "3_survives_double_costs": cost2x > 0}

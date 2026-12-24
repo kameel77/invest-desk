@@ -9,7 +9,7 @@ import datetime as dt
 import io
 import zipfile
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 import pandas as pd
 
@@ -29,6 +29,30 @@ def iter_files(source: Path) -> Iterator[tuple[str, bytes]]:
         for name in archive.namelist():
             if name.lower().endswith(".txt"):
                 yield name, archive.read(name)
+
+
+def read_tickers(source: Path, wanted: Callable[[str, str], bool]) -> dict[str, tuple[str, pd.DataFrame]]:
+    """Parse only files where ``wanted(category, TICKER)`` holds: {ticker: (category, frame)}."""
+    out = {}
+
+    def keep(name: str) -> bool:
+        return name.lower().endswith(".txt") and wanted(category(name).lower(), PurePosixPath(name).stem.upper())
+
+    def add(name: str, content: bytes) -> None:
+        if content.strip():
+            out[PurePosixPath(name).stem.upper()] = (category(name).lower(), parse(content))
+
+    if source.is_dir():
+        for path in sorted(source.rglob("*.txt")):
+            name = path.relative_to(source).as_posix()
+            if keep(name):
+                add(name, path.read_bytes())
+        return out
+    with zipfile.ZipFile(source) as archive:
+        for name in archive.namelist():
+            if keep(name):
+                add(name, archive.read(name))
+    return out
 
 
 def category(name: str) -> str:
