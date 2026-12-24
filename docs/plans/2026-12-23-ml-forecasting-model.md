@@ -474,3 +474,26 @@ Przypadkiem istotnych byłoby ok. 5% branż.
 | Prognoza całego rynku, 2000–2023 | R² poza próbką -3,5%, czyli gorzej niż zwykła średnia | [-9,4; +1,5] |
 
 **Wnioski [O]:** rynek uwzględnia te wskaźniki w ciągu tego samego miesiąca. Nadają się do prognozy ryzyka i do sprawdzania, czy portfel nie jest jednym dużym zakładem, na przykład na ropę. Nie dodajemy ich do rankingu GPW: jego zasady są zamknięte, a ten wynik nie daje powodu, by je zmieniać.
+
+---
+
+## 15. Ranking GPW: pierwszy przebieg i brakujące spółki (2026-12-24)
+
+**Przebieg na pliku Stooq: NIEWAŻNY [F].** 2005-01 – 2023-08, śr. 139 spółek, zasady z 12.5 bez zmian.
+
+| Model | Rocznie | Nadwyżka nad uniwersum | 90% CI | DSR |
+|---|---|---|---|---|
+| composite (wybrany) | 19,1% | +5,3 pp | [-0,4; +10,6] | 0,54 |
+| ridge | 22,6% | +8,2 pp | [+2,8; +13,5] | 0,86 |
+| lgbm | 20,7% | +6,3 pp | [+1,2; +11,1] | 0,71 |
+| całe uniwersum / WIG | 12,2% / 4,9% | | | |
+
+Trzy kryteria wyniku spełnione, ale warunek jakości danych nie: `d_pl_txt.zip` ma 409 akcji, tylko 19 zakończonych, bez PGNiG i Lotosu.
+
+**Czy sam brak bankrutów mógł dać taki wynik? [S]** 40 symulacji nieprzewidywalnego rynku z ok. 900 spółkami, liczonych tylko na ocalałych: composite średnio -5,9 pp (odchylenie 1,8), ridge +0,1 pp (3,0). Żadna nie dała +5,3 ani +8,2 pp. To powód, żeby dokończyć test na pełnych danych, a nie dowód, że ranking działa: symulacja jest uproszczona.
+
+**Nowe źródło: archiwum notowań GPW [F].** Zawiera spółki wycofane (sprawdzone: PGNiG, Lotos, Gant, Petrolinvest, GetBack, Bomi). Kolumna „Zmiana” uwzględnia dywidendy i podziały; miesięczne zwroty KGHM, PKO BP i PZU zgadzają się z Yahoo z medianą różnicy 0,01 pp (korelacja 0,993–0,9996). Przed 2001 kolumna nie pasuje do kursów, więc używamy samych kursów. Strona nie zabrania pobierania w `robots.txt` ani w zastrzeżeniach prawnych, ale nie daje też licencji: tylko użytek osobisty, dane poza repo.
+
+**Decyzja:** powtarzamy ten sam test na pełnych danych (`tools.fetch_gpw_archive`, potem `run_rank_test --market gpw`), bez zmiany modeli i progów. Ten przebieg rozstrzyga.
+
+**Makro a spółki i branże z GPW:** zasady w `research/gpw_macro_study.py`, zapisane przed uruchomieniem. Uruchamia się `tools.run_gpw_macro`. **Google Colab** nie jest potrzebny: test liczy się w kilka minut, brakowało danych, a nie mocy.

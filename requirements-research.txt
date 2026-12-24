@@ -6,3 +6,5 @@ scikit-learn>=1.4
 # Ships small public samples (S&P 500, NASDAQ, WTI) for offline smoke runs.
 arch>=7.0
 pytickersymbols>=1.17
+# Reads the XLS files of the GPW archive
+python-calamine>=0.3
