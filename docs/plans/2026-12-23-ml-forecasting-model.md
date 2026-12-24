@@ -518,3 +518,12 @@ Z 13 założeń zapisanych przed testem 5 się potwierdziło, 8 pozostało bez r
 **Przewidywanie następnego miesiąca: ODPADA [F].** 3 z 13 branż, 2011–2023: -5,0% rocznie wobec 4,4% wszystkich branż; różnica -8,6 pp, 90% CI [-13,1; -4,2]. Wybór losowy przy takim samym mechanizmie kosztowałby ok. 9 pp rocznie prowizji i spreadu [S], więc strata wygląda na sam koszt obrotu. Odwrócenie sygnału niczego by nie dało i nie będzie testowane.
 
 **Wniosek [O]:** tabela służy do kontroli koncentracji portfela, na przykład KGHM i JSW to w dużej części zakład na surowce. Nie służy do wyboru spółek.
+
+### 15.2. Pełne archiwum GPW: audyt przed testem (2026-12-24)
+
+Zapisane przed uruchomieniem testu rankingu.
+
+- **Kompletność [F]:** 7004 z 7004 sesji od 1999, 786 spółek, w tym 384 wycofane; brak duplikatów. PGNiG, Lotos, Gant, GetBack, Petrolinvest i Bomi są w danych.
+- **Znane wady [F]:** kilka skoków kursu wygląda na niepoprawione przez giełdę operacje na akcjach (np. 08OCTAVA -80% w 2007-02, ENERGOPOL -65% w 2006-12). Przy emisjach z prawem poboru „Zmiana” zakłada wykorzystanie praw (np. MEWA +250%, PCGUARD +135%).
+- **Reguły:** dane zostają bez poprawek, test bez zmian, jeden przebieg rozstrzyga.
+- **Kontrola dodatkowa, bez wpływu na werdykt:** ten sam przebieg z dziennymi zwrotami ograniczonymi do ±50%, żeby sprawdzić, czy wynik nie wisi na kilku takich dniach.
