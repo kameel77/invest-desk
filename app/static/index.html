@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trading Desk</title>
-<link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/styles.css?v=20261225-1">
 </head>
 <body>
 <header>
@@ -22,6 +22,7 @@
   <button class="tab active" data-view="dashboard">Pulpit</button>
   <button class="tab" data-view="signals">Sygnały</button>
   <button class="tab" data-view="positions">Pozycje</button>
+  <button class="tab" data-view="holdings">Mój portfel</button>
   <button class="tab" data-view="decisions">Dziennik</button>
   <button class="tab" data-view="market">Rynek</button>
   <button class="tab" data-view="scanner">Skaner</button>
@@ -139,6 +140,36 @@
         <table id="gpwPaperTable"></table>
         <p class="hint" id="dailyHint"></p>
       </div>
+    </div>
+  </section>
+
+  <!-- HOLDINGS -->
+  <section class="view" id="view-holdings">
+    <div class="card">
+      <h2>Mój portfel <span class="hint">prawdziwe pozycje, zapisane tylko na tym komputerze; aplikacja niczego nie kupuje ani nie sprzedaje</span></h2>
+      <form class="form-row" id="holdingForm">
+        <input id="holdingSymbol" placeholder="ticker lub nazwa, np. KGH" autocomplete="off" required>
+        <input id="holdingQty" type="text" inputmode="decimal" placeholder="liczba sztuk" autocomplete="off" required>
+        <button class="btn" type="submit">Zapisz pozycję</button>
+      </form>
+      <form class="form-row" id="holdingSettings">
+        <label>Gotówka (PLN) <input id="holdingCash" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label>Profil ryzyka <select id="holdingProfile" class="mini-select"></select></label>
+        <button class="btn ghost" type="submit">Zapisz</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Ryzyko</h2>
+      <div class="stat-row" id="holdingStats"></div>
+      <ul class="notes" id="holdingNotes"></ul>
+    </div>
+    <div class="card">
+      <h2>Pozycje</h2>
+      <table id="holdingTable"></table>
+    </div>
+    <div class="card">
+      <h2>Od czego zależy portfel <span class="hint">historyczna zależność ponad ruch całego rynku, do 3 lat wstecz; to nie jest prognoza</span></h2>
+      <table id="holdingDrivers"></table>
     </div>
   </section>
 
@@ -283,9 +314,10 @@
 
 <!-- ?v= is bumped per deploy: the browser cached a stale app.js and kept
      rendering the previous candle colours after a fix. -->
-<script src="/static/app.js?v=20261010-1"></script>
-<script src="/static/fundamentals.js?v=20261010-1"></script>
-<script src="/static/analytics.js?v=20261010-1"></script>
-<script src="/static/backtest.js?v=20261010-1"></script>
+<script src="/static/app.js?v=20261225-1"></script>
+<script src="/static/fundamentals.js?v=20261225-1"></script>
+<script src="/static/analytics.js?v=20261225-1"></script>
+<script src="/static/holdings.js?v=20261225-1"></script>
+<script src="/static/backtest.js?v=20261225-1"></script>
 </body>
 </html>

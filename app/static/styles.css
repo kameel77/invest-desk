@@ -214,3 +214,8 @@ canvas { width: 100%; display: block; }
 }
 #toast.show { opacity: 1; }
 #toast.err { border-left-color: var(--red); }
+
+#view-holdings .card { margin-bottom: 16px; }
+.form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; font-size: 13px; }
+.notes { margin: 14px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+.notes:empty { display: none; }

@@ -748,6 +748,7 @@ function switchView(name) {
   if (name === "decisions") loadDecisions();
   if (name === "scanner") loadAnalysis();
   if (name === "signals") loadSignals();
+  if (name === "holdings") loadHoldings().catch((e) => toast(`Portfel: ${e.message}`, true));
 }
 
 $$(".tab").forEach((t) => (t.onclick = () => switchView(t.dataset.view)));

@@ -16,6 +16,7 @@ skalowanym pod małe tickety.
 | **Wskaźniki** | SMA20/50/200, EMA12/26, RSI14, ATR14, Bollinger, ROC 20/60, ADV, vol. ratio |
 | **Silnik sygnałów** | trend + momentum + rewersja, scoring -100…+100, bramki płynności |
 | **Paper trading** | zlecenia z prowizją GPW (0,35% + minimum), slippage, stop-loss i take-profit na ATR |
+| **Mój portfel** | prawdziwe pozycje wpisane ręcznie: prognoza wahań wobec profilu ryzyka, udział pozycji w ryzyku, zależność od walut i surowców; bez zleceń |
 | **Sizing** | risk-per-trade 0,5% kapitału, cap 15% na pozycję, min. ticket 50 zł |
 | **Dashboard** | equity curve, przegląd rynku, statystyki sygnałów, pozycje, zlecenia, ranking analizy |
 | **Wykres** | modal pełnoekranowy, świece + wolumen, crosshair OHLCV, zakres 3M–2R, 3 zakładki (Wykres / Analiza / Dane spółki) |
@@ -459,6 +460,10 @@ GET  /api/positions            pozycje + equity
 GET  /api/orders               zlecenia
 POST /api/orders               {"symbol":"CDR.WA","side":"BUY"} (qty opcjonalne)
 GET  /api/equity               krzywa kapitału
+GET  /api/holdings             prawdziwy portfel i jego ryzyko
+POST /api/holdings             {"symbol":"KGH","qty":10} dodaj lub zmień pozycję
+DELETE /api/holdings/{symbol}  usuń pozycję
+POST /api/holdings/settings    {"cash":1000,"profile":"balanced"} (cautious, balanced, dynamic)
 GET  /api/etf-paper            paper trading koszyka ETF: model ryzyka i rachunek kontrolny
 ```
 
@@ -550,6 +555,8 @@ app/
   execution.py   paper trading: prowizje, slippage, stop-y, equity
   etf_paper.py   osobny rachunek papierowy koszyka ETF (M1), decyzja raz w miesiącu
   gpw_paper.py   osobny rachunek papierowy rankingu GPW, decyzja raz w miesiącu
+  holdings.py    prawdziwy portfel właściciela: wartość, ryzyko, zależności (bez zleceń)
+  portfolio_risk.py prognoza zmienności portfela i podział ryzyka na pozycje
   backup.py      spójna kopia i przywracanie bazy
   daily.py       stan zadania dziennego dla pulpitu
   scanner.py     pełen przebieg: dane → analiza → sygnały → wykonanie → snapshot
@@ -559,7 +566,7 @@ app/
   analytics.py   statystyki przekrojowe dla pulpitu i widoku sygnałów
   main.py        FastAPI + cykl skanowania w tle
   static/        dashboard (vanilla JS, bez build stepu): app, fundamentals,
-                 analytics, backtest
+                 analytics, holdings, backtest
 research/        badania ML: dane, model ryzyka, walidacja (używają ich tools/run_etf_paper i tools/run_gpw_paper)
 tools/           diagnostyka i zadania automatyczne (patrz niżej)
 reports/         raporty dziennych testów (latest.md, latest.json)
@@ -590,6 +597,7 @@ wymagają dodatkowych pakietów: `pip install -r requirements-research.txt`.
 .venv/bin/python -m tools.run_gpw_paper                  # paper trading rankingu GPW (też w run_daily.sh)
 .venv/bin/python -m tools.run_rank_test data/stooq/d_us_txt.zip  # test rankingu spółek US
 .venv/bin/python -m tools.run_rank_test data/stooq/d_pl_txt.zip --market gpw  # małe i średnie spółki GPW
+.venv/bin/python -m tools.run_holdings_check             # sprawdzian prognozy ryzyka portfela na spółkach GPW
 .venv/bin/python -m tools.run_factor_test                # klasyczny ranking na danych CRSP (wynik: odpada)
 .venv/bin/python -m tools.run_macro_test                 # wpływ ropy, walut, stóp i VIX na ceny (przewidywanie: odpada)
 .venv/bin/python -m tools.run_gpw_macro data/stooq/d_pl_txt.zip data/stooq/d_world_txt.zip   # to samo dla spółek i branż z GPW

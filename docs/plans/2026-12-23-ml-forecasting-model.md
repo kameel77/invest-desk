@@ -588,3 +588,27 @@ Decyzje zapadają raz w miesiącu i nie da się ich odtworzyć wstecz, więc prz
 - **Kopia bazy** (`app/backup.py`) korzysta z mechanizmu SQLite i jest sprawdzana przed zapisem. Wcześniejsza kopia przed resetem konta brała sam plik bazy i mogła nie mieć ostatnich zapisów z pliku WAL; poprawione.
 - **Powiadomienia** tylko o nowej decyzji, kroku nieudanym 3 razy i pominiętym miesiącu, żeby nie przywykać do alarmów.
 - **Ograniczenie:** gdy komputer jest wyłączony od 1 do 10 dnia miesiąca, ranking GPW pomija ten miesiąc. Rozwiązaniem byłby serwer, ale aplikacja nie ma dziś logowania.
+
+---
+
+## 17. Kontrola ryzyka prawdziwego portfela (2026-12-25)
+
+Zakładka „Mój portfel” pokazuje, jak mocno może wahać się portfel właściciela, skąd bierze się ryzyko i ile przenieść do gotówki, żeby zmieścić się w profilu z 7.1. Nie mówi, które spółki zarobią, i nie składa zleceń.
+
+**Sprawdzian prognozy, zasady zapisane w kodzie przed uruchomieniem** (`research/holdings_study.py`, commit 18f19d0): losowe portfele z 200 najpłynniejszych spółek GPW, także później wycofanych, 2003-01 – 2023-08. Jedna metoda, bez wariantów; połowa wagi to równy ostatni rok, połowa to ostatnie tygodnie (EWMA). Jedno uruchomienie.
+
+| Spółek | Kalibracja (cel 0,80–1,20) | QLIKE wobec 60 dni [90% CI] | Miesiące gorsze niż „słaby miesiąc” (cel 3–8%) |
+|---|---|---|---|
+| 1 (bez oceny) | 1,04 | -0,071 [-0,093; -0,050] | 3,2% |
+| 5 | 1,03 | -0,031 [-0,047; -0,018] | 4,4% |
+| 15 | 1,05 | -0,013 [-0,028; +0,002] | 5,4% |
+
+**Wynik [F]: przechodzi.** Dla 15 spółek metoda nie jest wyraźnie lepsza od zwykłych 60 dni, tylko nie gorsza.
+
+**Ograniczenia:**
+
+- Test objął tylko GPW. Przy kilku rynkach naraz prognoza może być zaniżona, bo giełdy zamykają się o różnych porach; zakładka o tym mówi.
+- „Słaby miesiąc” to nie najgorszy możliwy: mniej więcej raz na 20 miesięcy strata jest większa.
+- „Najgorszy miesiąc” i „najgłębszy spadek” liczą dzisiejszy skład na najwyżej 5 latach notowań, więc nie obejmują 2008 ani 2020 roku.
+- Zależności od miedzi, ropy, złota, walut i obligacji USA to historia, nie prognoza. Widać tylko wyraźne (|t| ≥ 3). Węgla brak: Yahoo przestało go notować pod koniec 2025.
+- Pozycje są w lokalnej bazie i jej kopiach. Do Yahoo trafiają tylko symbole, bez liczby sztuk. Aplikacja nie ma logowania, więc nie należy wystawiać jej do sieci (`TD_HOST`).

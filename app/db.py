@@ -149,6 +149,14 @@ CREATE TABLE IF NOT EXISTS gpw_paper (
     PRIMARY KEY (book, signal_date)
 );
 
+-- The owner's real holdings, entered by hand. Never traded by the app.
+CREATE TABLE IF NOT EXISTS holdings (
+    symbol   TEXT PRIMARY KEY,
+    name     TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    qty      REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS watchlist (
     symbol  TEXT PRIMARY KEY,
     added_ts INTEGER NOT NULL,

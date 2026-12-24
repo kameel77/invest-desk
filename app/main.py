@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, daily, db, etf_paper, execution, fundamentals, gpw_paper, market, scanner, signals
+from . import config, daily, db, etf_paper, execution, fundamentals, gpw_paper, holdings, market, scanner, signals
 
 logging.basicConfig(
     level=logging.INFO,
@@ -74,6 +74,16 @@ async def _scan_loop() -> None:
 
 
 # --- models ---------------------------------------------------------------
+
+class HoldingIn(BaseModel):
+    symbol: str = Field(min_length=1, max_length=60)
+    qty: float = Field(gt=0, allow_inf_nan=False)
+
+
+class HoldingsSettingsIn(BaseModel):
+    cash: float = Field(ge=0, allow_inf_nan=False)
+    profile: str = Field(pattern="^(cautious|balanced|dynamic)$")
+
 
 class OrderIn(BaseModel):
     symbol: str
@@ -466,6 +476,35 @@ def etf_paper_state() -> dict[str, Any]:
 def gpw_paper_state() -> dict[str, Any]:
     """GPW ranking paper books, as of the last run of tools.run_gpw_paper."""
     return gpw_paper.read_state()
+
+
+# --- the owner's real portfolio -------------------------------------------
+
+@app.get("/api/holdings")
+async def holdings_report() -> dict[str, Any]:
+    await holdings.refresh()
+    return await asyncio.to_thread(holdings.report)
+
+
+@app.post("/api/holdings")
+async def holdings_save(item: HoldingIn) -> dict[str, Any]:
+    """Add a position or replace its quantity."""
+    found = await holdings.add(item.symbol, item.qty)
+    if not found:
+        raise HTTPException(404, f"nie znaleziono instrumentu: {item.symbol}")
+    return found
+
+
+@app.delete("/api/holdings/{symbol}")
+def holdings_remove(symbol: str) -> dict[str, Any]:
+    holdings.remove_position(symbol)
+    return {"removed": symbol.upper()}
+
+
+@app.post("/api/holdings/settings")
+def holdings_settings(item: HoldingsSettingsIn) -> dict[str, Any]:
+    holdings.save_settings(cash=item.cash, profile=item.profile)
+    return holdings.settings()
 
 
 # --- static dashboard -----------------------------------------------------
