@@ -138,3 +138,27 @@ def test_stooq_check_rejects_truncated_download(archive, tmp_path):
 def test_stooq_parse():
     frame = stooq.parse((HEAD + _row("CDR", 20261222, 201.5)).encode())
     assert frame.loc[0, "date"] == pd.Timestamp("2026-12-22") and frame.loc[0, "close"] == 201.5
+
+
+def test_yahoo_history_round_trips_through_the_stooq_reader(tmp_path):
+    import asyncio
+    from research.data import yahoo
+
+    def handler(request):
+        if request.url.path.endswith("GONE"):
+            return httpx.Response(404)
+        return httpx.Response(200, json={"chart": {"result": [{
+            "meta": {"gmtoffset": -18000}, "timestamp": [1766413800, 1766500200, 1766586600],
+            "indicators": {"quote": [{"close": [100.0, 102.0, None], "volume": [1000, 2000, None]}],
+                           "adjclose": [{"adjclose": [50.0, 51.0, None]}]}}]}})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await yahoo.download(["AAA", "GONE"], tmp_path, client, 1766600000, pause=0)
+
+    assert asyncio.run(run()) == {"GONE": "HTTP 404"}
+    files = dict(stooq.iter_files(tmp_path))
+    assert sorted(files) == ["us etfs/spy.us.txt", "us stocks/aaa.us.txt"]
+    frame = stooq.parse(files["us stocks/aaa.us.txt"])
+    assert frame["close"].tolist() == [50.0, 51.0]
+    assert (frame["close"] * frame["volume"]).tolist() == [100_000.0, 204_000.0]  # real turnover

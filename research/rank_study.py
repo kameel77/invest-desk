@@ -17,8 +17,9 @@ commodity/currency/rate drivers, replaces it only if its net return is higher
 with a 90% bootstrap interval above zero and in both halves.
 
 Passing proves nothing by itself: free archives tend to omit failed companies,
-which flatters the result. It only justifies paying for proper data. Failing
-under these favourable conditions closes the topic.
+which flatters the result against an ETF. It only justifies paying for proper
+data. Failing means no money is spent; see ``research/data/yahoo.py`` for why a
+survivors-only sample is not favourable in every respect.
 """
 from __future__ import annotations
 
