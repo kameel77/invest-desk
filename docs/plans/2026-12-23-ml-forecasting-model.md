@@ -527,3 +527,33 @@ Zapisane przed uruchomieniem testu rankingu.
 - **Znane wady [F]:** kilka skoków kursu wygląda na niepoprawione przez giełdę operacje na akcjach (np. 08OCTAVA -80% w 2007-02, ENERGOPOL -65% w 2006-12). Przy emisjach z prawem poboru „Zmiana” zakłada wykorzystanie praw (np. MEWA +250%, PCGUARD +135%).
 - **Reguły:** dane zostają bez poprawek, test bez zmian, jeden przebieg rozstrzyga.
 - **Kontrola dodatkowa, bez wpływu na werdykt:** ten sam przebieg z dziennymi zwrotami ograniczonymi do ±50%, żeby sprawdzić, czy wynik nie wisi na kilku takich dniach.
+
+### 15.3. Pełne archiwum GPW: wynik (2026-12-24)
+
+**Werdykt wg zapisanych reguł: NIEWAŻNY.** Trzy kryteria wyniku spełnione, próg jakości danych nie: 1,1% spółek kończy notowania rocznie, wymagane 2%.
+
+2005-01 – 2023-08, 224 miesiące, śr. 150 spółek, po kosztach 0,50% na stronę **[F]**:
+
+| Model | Rocznie | MDD | Nadwyżka nad uniwersum | 90% CI | Koszty ×2 | DSR |
+|---|---|---|---|---|---|---|
+| composite (wybrany) | 16,7% | -69% | +7,6 pp | [+2,4; +12,5] | +3,9 pp | 0,80 |
+| ridge | 14,4% | -65% | +5,6 pp | [+0,3; +10,7] | +3,1 pp | 0,57 |
+| lgbm | 16,2% | -63% | +7,2 pp | [+1,6; +12,2] | +3,9 pp | 0,77 |
+| całe uniwersum / WIG | 6,9% / 4,9% | -78% / -67% | | | | |
+
+**Dlaczego próg nie przeszedł, choć archiwum jest kompletne [F].** Próg powstał dla danych z USA i liczy tylko spółki, których notowania kończą się w miesiącu, gdy należą do 170 najpłynniejszych. Upadające spółki zwykle wcześniej tracą płynność i wypadają z tej grupy. Bezpośrednio: komplet 7004 sesji; na całym rynku notowania kończy 3,4% spółek rocznie; z 599 spółek, które były w uniwersum, 265 później wycofano (w Stooq było łącznie 19).
+
+**Ocena [O]:** to najpewniej fałszywy alarm progu, a nie brak bankrutów. Zmiana progu po poznaniu wyniku byłaby jednak poluzowaniem reguły, więc kod i werdykt zostają bez zmian do decyzji właściciela.
+
+**Kontrole bez wpływu na werdykt (policzone poza rejestrem prób) [F]:**
+
+- Dzienne zwroty ograniczone do ±50%, zapowiedziane w 15.2: composite +7,5 pp [+2,4; +12,3]. Wynik nie wisi na skrajnych dniach.
+- Połowy okresu: +8,0 i +7,3 pp. Bez 5 najlepszych miesięcy: +5,3 pp rocznie.
+- Najgorsze lata względem uniwersum: 2005 -21 pp, 2009 -21 pp, 2020 -19 pp.
+
+**Ryzyka:**
+
+- DSR 0,80 to mniej niż zwyczajowe 0,95: przypadku nie da się wykluczyć.
+- Spadek -69% nie pasuje do profilu ryzyka z celem 10% zmienności. Ranking wybiera spółki, nie chroni przed rynkiem.
+- Mediana dziennego obrotu spółki w uniwersum to ok. 190 tys. zł, najmniejsze ok. 44 tys. zł. Strategia nadaje się tylko dla małego kapitału.
+- Skarbiec od 2023-10 pozostaje nieużywany.
