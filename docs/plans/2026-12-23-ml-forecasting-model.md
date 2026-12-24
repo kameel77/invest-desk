@@ -496,4 +496,25 @@ Trzy kryteria wyniku spełnione, ale warunek jakości danych nie: `d_pl_txt.zip`
 
 **Decyzja:** powtarzamy ten sam test na pełnych danych (`tools.fetch_gpw_archive`, potem `run_rank_test --market gpw`), bez zmiany modeli i progów. Ten przebieg rozstrzyga.
 
-**Makro a spółki i branże z GPW:** zasady w `research/gpw_macro_study.py`, zapisane przed uruchomieniem. Uruchamia się `tools.run_gpw_macro`. **Google Colab** nie jest potrzebny: test liczy się w kilka minut, brakowało danych, a nie mocy.
+**Google Colab** nie jest potrzebny: test liczy się w kilka minut, brakowało danych, a nie mocy.
+
+### 15.1. Makro a spółki i branże z GPW (2026-12-24)
+
+Dane Stooq i FRED, 2006-02 – 2023-11, zasady zapisane wcześniej w `research/gpw_macro_study.py`. Liczby to ruch względem WIG w tym samym miesiącu przy typowym wzroście wskaźnika.
+
+**Wpływ [F]:**
+
+| Wskaźnik w górę | Zyskują | Tracą |
+|---|---|---|
+| Miedź | górnictwo +4,3%, KGHM +3,2% | |
+| Węgiel | JSW +5,2%, Bogdanka +3,4% | |
+| Dolar | informatyka +1,5%, Asseco +1,6% | KGHM -2,8%, górnictwo -2,5% |
+| Stopy PL | Pekao +1,2%, banki +0,8% | |
+| Spread kredytowy | | odzież -4,4% |
+| EUR/PLN (słabszy złoty) | motoryzacja +3,0% | Millennium -2,9%, mBank -2,1%, PKO -1,4% |
+
+Z 13 założeń zapisanych przed testem 5 się potwierdziło, 8 pozostało bez rozstrzygnięcia, żadne nie wyszło odwrotnie. Nie potwierdziły się m.in. Orlen i ropa, energetyka i węgiel, LPP i EUR/PLN. Spółki z pliku Stooq to prawie wyłącznie dziś notowane, więc tabela nie opisuje bankrutów.
+
+**Przewidywanie następnego miesiąca: ODPADA [F].** 3 z 13 branż, 2011–2023: -5,0% rocznie wobec 4,4% wszystkich branż; różnica -8,6 pp, 90% CI [-13,1; -4,2]. Wybór losowy przy takim samym mechanizmie kosztowałby ok. 9 pp rocznie prowizji i spreadu [S], więc strata wygląda na sam koszt obrotu. Odwrócenie sygnału niczego by nie dało i nie będzie testowane.
+
+**Wniosek [O]:** tabela służy do kontroli koncentracji portfela, na przykład KGHM i JSW to w dużej części zakład na surowce. Nie służy do wyboru spółek.
