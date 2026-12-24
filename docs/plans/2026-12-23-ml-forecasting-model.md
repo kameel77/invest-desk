@@ -445,3 +445,32 @@ Decyzja właściciela: podpiąć model ryzyka. `app/etf_paper.py` prowadzi osobn
 - M1 nie zaliczyło własnej bramki (4 z 5 kryteriów), więc to obserwacja, nie droga do prawdziwych pieniędzy.
 
 **Ocena po 12 miesiącach [O]:** model zostaje, jeśli zmienność mieści się w celu, a obsunięcie jest mniejsze niż w rachunku kontrolnym. Zwrotu z 12 miesięcy nie traktujemy jako dowodu.
+
+---
+
+## 14. Wpływ wskaźników makro na ceny akcji (2026-12-24)
+
+49 branż US z bazy CRSP (z upadłymi spółkami) i dane FRED, ostatnie 3 lata nieużyte. Zasady zapisane w `research/macro_study.py` przed uruchomieniem.
+
+**Wpływ w tym samym miesiącu, 2006–2023 [F].** Siedem wskaźników razem wyjaśnia typowo 9% ruchów branży względem rynku, najwięcej w górnictwie (26%) i ropie (24%). Liczby to zmiana branży względem rynku przy typowym miesięcznym ruchu wskaźnika w górę (jedno odchylenie standardowe).
+
+| Wskaźnik w górę | Istotny dla | Zyskują | Tracą |
+|---|---|---|---|
+| Spread kredytowy | 35% branż | tytoń +1,4% | auta -2,7%, nieruchomości -2,0% |
+| Dolar | 24% | handel +0,8% | górnictwo -3,0%, węgiel -2,6%, złoto -2,1% |
+| Ropa | 22% | ropa +3,3%, węgiel +3,3% | rozrywka -1,1%, handel -0,8% |
+| VIX | 18% | złoto +2,4% | stal -1,4% |
+| Stopa realna | 16% | banki +1,4% | złoto -2,7%, auta -1,2% |
+| Krzywa stóp | 12% | auta +1,2% | napoje -1,1% |
+| Miedź (średnia miesięczna, więc wpływ zaniżony) | 10% | stal +0,8% | złoto -0,8% |
+
+Przypadkiem istotnych byłoby ok. 5% branż.
+
+**Przewidywanie następnego miesiąca: ODPADA [F].**
+
+| Test | Wynik | 90% CI |
+|---|---|---|
+| Ranking 10 z 49 branż, 2011–2023 | 9,7% rocznie wobec 10,4% wszystkich branż i 11,6% rynku; nadwyżka -0,6 pp | [-3,7; +2,5] |
+| Prognoza całego rynku, 2000–2023 | R² poza próbką -3,5%, czyli gorzej niż zwykła średnia | [-9,4; +1,5] |
+
+**Wnioski [O]:** rynek uwzględnia te wskaźniki w ciągu tego samego miesiąca. Nadają się do prognozy ryzyka i do sprawdzania, czy portfel nie jest jednym dużym zakładem, na przykład na ropę. Nie dodajemy ich do rankingu GPW: jego zasady są zamknięte, a ten wynik nie daje powodu, by je zmieniać.

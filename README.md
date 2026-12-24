@@ -569,6 +569,7 @@ wymagają dodatkowych pakietów: `pip install -r requirements-research.txt`.
 .venv/bin/python -m tools.run_rank_test data/stooq/d_us_txt.zip  # test rankingu spółek US
 .venv/bin/python -m tools.run_rank_test data/stooq/d_pl_txt.zip --market gpw  # małe i średnie spółki GPW
 .venv/bin/python -m tools.run_factor_test                # klasyczny ranking na danych CRSP (wynik: odpada)
+.venv/bin/python -m tools.run_macro_test                 # wpływ ropy, walut, stóp i VIX na ceny (przewidywanie: odpada)
 ```
 
 ## Dobre praktyki przy rozbudowie
