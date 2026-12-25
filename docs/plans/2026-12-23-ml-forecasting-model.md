@@ -688,3 +688,11 @@ Powód: na GPW nie ma już nietkniętych danych. Rentowność była jedyną obie
 - Pół na pół: duże spółki europejskie z mocnym trendem i duże z wysoką rentownością. Odniesienie: cały rynek europejski.
 - Trzy etapy, każdy po zaliczeniu poprzedniego: historia bez ostatnich 3 lat, skarbiec, a na końcu **prawdziwe ETF-y** (CEMR.DE i CEMQ.DE wobec EUNK.DE).
 - Jedna próba, bez wariantów i innych regionów. Porażka na dowolnym etapie zamyka pomysł.
+
+### 19.2. Wynik: ODPADA na pierwszym etapie (2026-12-25)
+
+1990-11 – 2023-10, 396 miesięcy, po kosztach **[F]**: strategia 8,5% rocznie, rynek 7,1%, spadek -55% wobec -59%. Nadwyżka +1,1 pp, 90% CI [-0,4; +2,6]. Dodatnia w obu połowach i przy podwójnych kosztach, ale nie do odróżnienia od przypadku.
+
+Skarbiec i etap ETF pozostają zamknięte. Pomysł jest zamknięty, bez prób z innym regionem, wagami lub cechami.
+
+**Wniosek [O]:** dalsze przeszukiwanie historii zwiększa szansę, że coś wygra przypadkiem, a nie że zadziała. Najmocniejszym kandydatem zostaje strategia GPW z sekcji 18, z jej niezaliczonym kryterium. Nowy dowód mogą dać tylko kolejne miesiące.
