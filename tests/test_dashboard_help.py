@@ -55,3 +55,9 @@ def test_missing_quotes_message_fits_where_the_app_runs(monkeypatch, on_server, 
     from app import config, gpw_strategy
     monkeypatch.setattr(config, "DAILY", on_server)
     assert expected in gpw_strategy.report()["notes"][0]
+
+
+def test_start_waits_for_the_scripts_of_every_screen():
+    # Reloading on "Strategia GPW" used to leave the page empty: its script comes after app.js.
+    start = (STATIC / "app.js").read_text(encoding="utf-8").split('document.addEventListener("DOMContentLoaded"')
+    assert len(start) == 2 and "await loadAccount()" in start[1] and "await loadAccount()" not in start[0]
