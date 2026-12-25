@@ -130,3 +130,47 @@ def test_paper_account_keeps_cash_out_of_the_market():
     assert got["equity"] == 150_000 and got["invested"] == pytest.approx(2 / 3, abs=1e-4)
     got = gpw_paper.replay([half, out], prices, prices["A"], 0.0)
     assert got["equity"] == 150_000 and got["invested"] == 0 and got["positions"] == []
+
+
+def row(day, cash, company=None, qty=0, price=0.0, fee=0.0):
+    return {"day": day, "cash": cash, "company": company, "name": company, "qty": qty, "price": price, "fee": fee}
+
+
+def test_real_drawdown_ignores_deposits_and_cost_uses_the_close():
+    closes = pd.DataFrame({"A": [10.0, 5, 5, np.nan, 10]}, index=pd.bdate_range("2020-06-01", periods=5))
+    rows = [row("2020-05-30", 1000), row("2020-06-01", -1015, "A", 100, 10.1, 5), row("2020-06-01", 15),
+            row("2020-06-03", 5000), row("2020-06-04", -505, "A", 100, 5.0, 5)]
+    got = gs.measure(rows, closes)
+    assert got["drawdown"] == pytest.approx(500 / 1015 * 5495 / 5500 - 1)   # costs count, the 5000 deposit does not hide the fall
+    assert got["trades"] == 1 and got["cost"] == pytest.approx(0.015)      # no close on the second day, not counted
+    out = gs.measure([row("2020-06-01", 1000), row("2020-06-02", -1000)], closes)
+    assert out["drawdown"] == 0 and out["cost"] is None
+    assert gs.measure([], closes)["drawdown"] is None
+
+
+def books(ranking_end: float, days: int, drawdown=-5.0):
+    idx = pd.bdate_range("2020-01-02", periods=days)
+    curve = lambda end: [{"date": str(d.date()), "equity": v} for d, v in zip(idx, np.linspace(100, end, days))]  # noqa: E731
+    return {"ranking": {"curve": curve(ranking_end)}, "universe": {"curve": curve(100)},
+            "strategy": {"curve": curve(100), "max_drawdown_pct": drawdown}}
+
+
+def test_stop_rules():
+    states = lambda real, b: [g["state"] for g in gs.guard(real, b)]  # noqa: E731
+    fine = {"drawdown": -0.1, "cost": 0.004, "trades": 30}
+    assert states({}, {}) == ["wait"] * 4
+    assert states(fine, books(70, 200)) == ["ok", "ok", "wait", "ok"]       # the yearly review waits for the year
+    assert states(fine, books(70, 270)) == ["ok", "ok", "stop", "ok"]
+    assert states({"drawdown": -0.3, "cost": 0.02, "trades": 30}, books(100, 270, -30)) == ["stop", "stop", "ok", "stop"]
+    assert states({**fine, "cost": 0.02, "trades": 5}, books(100, 270))[3] == "wait"
+
+
+def test_broken_rule_turns_purchases_off():
+    market(A=quote(10), B=quote(100), C=quote(50, name="Gamma"))
+    gs.add_deposit(10_000, dt.date(2020, 4, 1))
+    gs.add_trade("C", 20, 40, 0, dt.date(2020, 4, 2))
+    decide()
+    assert {o["side"] for o in gs.report(TODAY)["orders"]} == {"kup", "sprzedaj"}
+    gs.save_market({**gs.read_market(), "real": {"drawdown": -0.35, "cost": None, "trades": 1}})
+    got = gs.report(TODAY)
+    assert [o["name"] for o in got["orders"]] == ["Gamma"] and got["notes"][0].startswith("STOP")

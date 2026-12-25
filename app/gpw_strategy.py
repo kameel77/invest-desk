@@ -14,6 +14,8 @@ import math
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
+import pandas as pd
+
 from . import config, db, gpw_paper
 
 COST = 0.005                 # per side, as tested
@@ -21,6 +23,12 @@ SKIP_BELOW = 0.20            # a change under 20% of a full position is not wort
 SKIP_DONE = 0.50             # once traded this month, only a large unfilled part is still an order
 MAX_OF_TURNOVER = 0.10       # of the median daily turnover
 STALE_DAYS = 7
+
+# Reasons to stop, written down in section 18.4 of the plan before the first decision.
+STOP_DRAWDOWN = -0.29        # one and a half times the worst in the test
+STOP_LAG = -0.21             # ranking against its universe, reviewed once every 12 months
+STOP_COST = 0.01             # average real cost per side
+MIN_TRADES = 20              # one trade says more about that day's move than about costs
 
 # Result of the pre-registered test, section 18 of the plan. Annual figures after 0.50% cost per side, before tax.
 EVIDENCE = {
@@ -116,6 +124,85 @@ def remove(entry: int) -> None:
         conn.execute("DELETE FROM strategy_ledger WHERE id=?", (entry,))
 
 
+# --- reasons to stop ----------------------------------------------------------
+
+def measure(rows: list[dict[str, Any]], closes: pd.DataFrame) -> dict[str, Any]:
+    """Drawdown of the real account without the effect of deposits, and the real cost of trading.
+
+    ``closes``: raw closes, sessions x companies. Cost compares every fill with the close of
+    the same session, the price the test assumed, and adds the fee.
+    """
+    if not rows:
+        return {"drawdown": None, "cost": None, "trades": 0}
+    trades = [r for r in rows if r["company"]]
+    paid = traded = 0.0
+    counted = 0
+    for r in trades:
+        day = pd.Timestamp(r["day"])
+        close = closes[r["company"]].get(day) if r["company"] in closes else None
+        if close is None or pd.isna(close):
+            continue
+        counted += 1
+        paid += r["qty"] * (r["price"] - close) + r["fee"]
+        traded += abs(r["qty"]) * close
+
+    known = closes.ffill()
+    growth = peak = 1.0
+    worst, before, cash, held, left = 0.0, 0.0, 0.0, {}, sorted(rows, key=lambda r: r["day"])
+    for day in closes.index[closes.index >= pd.Timestamp(left[0]["day"])]:
+        flow = 0.0
+        while left and pd.Timestamp(left[0]["day"]) <= day:
+            r = left.pop(0)
+            cash += r["cash"]
+            if r["company"]:
+                qty, _ = held.get(r["company"], (0, 0))
+                held[r["company"]] = (qty + r["qty"], r["price"])
+            else:
+                flow += r["cash"]
+        value = cash
+        for company, (qty, last) in held.items():
+            price = known[company].get(day) if company in known else None
+            value += qty * (last if price is None or pd.isna(price) else price)
+        if before + flow > 0.01:
+            growth *= value / (before + flow)
+        peak = max(peak, growth)
+        worst, before = min(worst, growth / peak - 1), value
+    return {"drawdown": worst, "cost": paid / traded if traded else None, "trades": counted}
+
+
+def _yearly_lag(books: Mapping[str, Any]) -> Optional[float]:
+    """Ranking minus universe in the worst full year since the start; None in the first year."""
+    if not {"ranking", "universe"} <= set(books):
+        return None
+    curves = pd.DataFrame({b: pd.Series({pd.Timestamp(x["date"]): x["equity"] for x in books[b]["curve"]}, dtype=float)
+                           for b in ("ranking", "universe")}).dropna()
+    if curves.empty:
+        return None
+    first, gaps, year = curves.index[0], [], 1
+    while (end := first + pd.DateOffset(years=year)) <= curves.index[-1]:
+        gain = curves.asof(end) / curves.asof(first + pd.DateOffset(years=year - 1))
+        gaps.append(float(gain["ranking"] - gain["universe"]))
+        year += 1
+    return min(gaps, default=None)
+
+
+def guard(real: Mapping[str, Any], books: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Every stop rule with its current value. ``state``: ok, stop, or wait when there is too little data."""
+    def rule(label: str, value: Optional[float], limit: float, wait: str) -> dict[str, Any]:
+        broken = value is not None and (value > limit if limit > 0 else value < limit)
+        return {"label": label, "value": value, "limit": limit, "state": "wait" if value is None else "stop" if broken else "ok",
+                "wait": wait if value is None else None}
+    paper = books.get("strategy")
+    cost = real.get("cost") if real.get("trades", 0) >= MIN_TRADES else None
+    return [
+        rule("Największy spadek mojego rachunku", real.get("drawdown"), STOP_DRAWDOWN, "po pierwszej wpłacie i sesji"),
+        rule("Największy spadek na papierze", paper["max_drawdown_pct"] / 100 if paper and paper["curve"] else None,
+             STOP_DRAWDOWN, "po pierwszej decyzji"),
+        rule("Ranking wobec średniej segmentu w roku", _yearly_lag(books), STOP_LAG, "po pierwszych 12 miesiącach"),
+        rule("Średni prawdziwy koszt transakcji", cost, STOP_COST, f"po {MIN_TRADES} transakcjach, jest {real.get('trades', 0)}"),
+    ]
+
+
 # --- advice ---------------------------------------------------------------------
 
 def orders(decision: Mapping[str, Any], held: Mapping[str, float], value: float,
@@ -164,12 +251,17 @@ def report(today: Optional[dt.date] = None) -> dict[str, Any]:
     decisions = gpw_paper.load("strategy")
     decision = decisions[-1] if decisions else None
     out: dict[str, Any] = {"evidence": EVIDENCE, "ledger": rows[::-1], "decision": None, "orders": [], "positions": [],
-                           "notes": [], "preview": (market or {}).get("preview"), "ready": market is not None}
+                           "guard": [], "notes": [], "preview": (market or {}).get("preview"), "ready": market is not None}
     if market is None:
         out["notes"].append("Brak notowań GPW. Uruchom zadanie dzienne: ./install_service.sh")
         return out
     quotes, notes = market["companies"], out["notes"]
     out["last_session"] = market["last_session"]
+    out["guard"] = guard(market.get("real") or {}, gpw_paper.read_state()["books"])
+    broken = [g["label"].lower() for g in out["guard"] if g["state"] == "stop"]
+    if broken:
+        notes.append(f"STOP. Przekroczony warunek przerwania: {', '.join(broken)}. "
+                     "Nie kupuj. Nowe zakupy są wyłączone, zostają tylko sprzedaże.")
     if (today - dt.date.fromisoformat(market["last_session"])).days > STALE_DAYS:
         notes.append(f"Notowania są z {market['last_session']}. Nie składaj zleceń, dopóki zadanie dzienne ich nie odświeży.")
 
@@ -211,6 +303,8 @@ def report(today: Optional[dt.date] = None) -> dict[str, Any]:
             since = str(dt.datetime.fromtimestamp(decision["decided_at"], gpw_paper.WARSAW).date())
             done = frozenset(r["company"] for r in rows if r["company"] and r["day"] >= since)
             out["orders"] = orders(decision, held, value, quotes, done)
+            if broken:
+                out["orders"] = [o for o in out["orders"] if o["side"] == "sprzedaj"]
             if out["decision"]["late"] and out["orders"]:
                 notes.append("Test sprawdzał transakcje do tygodnia po decyzji. Teraz bezpieczniej poczekać na następną.")
             slow = [o["name"] for o in out["orders"] if o["days"] is None or o["days"] > 5]

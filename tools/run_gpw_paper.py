@@ -91,6 +91,14 @@ def snapshot(quotes: gpw_archive.Quotes) -> dict:
             "wig": {str(d.date()): float(c) for d, c in zip(quotes.wig["date"], quotes.wig["close"])}}
 
 
+def real_account(quotes: gpw_archive.Quotes) -> dict:
+    """Drawdown and trading costs of the owner's account, from the ledger and raw closes."""
+    rows = gpw_strategy.ledger()
+    mine = quotes.rows[quotes.rows["company"].isin({r["company"] for r in rows})]
+    closes = mine.pivot_table(index="date", columns="company", values="close").reindex(pd.DatetimeIndex(quotes.wig["date"]))
+    return gpw_strategy.measure(rows, closes)
+
+
 def decide(quotes: gpw_archive.Quotes, now: float | None = None) -> str | None:
     """Record this month's decision for both books. None if already made or if it is not the time for one."""
     signal = gpw_paper.signal_date(pd.DatetimeIndex(quotes.wig["date"]), time.time() if now is None else now)
@@ -141,7 +149,7 @@ def main() -> None:
         quotes = gpw_archive.load(folder, HISTORY_START)
         made = decide(quotes)
         res = state(quotes)
-        market = {**snapshot(quotes), "preview": preview(quotes)}
+        market = {**snapshot(quotes), "preview": preview(quotes), "real": real_account(quotes)}
     except (ValueError, httpx.HTTPError, FileNotFoundError) as exc:
         sys.exit(f"Ranking GPW bez aktualizacji, dane są niekompletne: {exc}")
     gpw_paper.save_state(res)

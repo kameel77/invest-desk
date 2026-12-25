@@ -16,7 +16,7 @@ skalowanym pod małe tickety.
 | **Wskaźniki** | SMA20/50/200, EMA12/26, RSI14, ATR14, Bollinger, ROC 20/60, ADV, vol. ratio |
 | **Silnik sygnałów** | trend + momentum + rewersja, scoring -100…+100, bramki płynności |
 | **Paper trading** | zlecenia z prowizją GPW (0,35% + minimum), slippage, stop-loss i take-profit na ATR |
-| **Strategia GPW** | co miesiąc konkretne zlecenia dla Twojej kwoty (spółki, sztuki, udział gotówki), dziennik wykonanych transakcji i wynik na tle WIG; zlecenia składasz sam. W teście 2000–2026 lepsza od WIG, ale w ostatnich 3 latach słabsza: sekcja 18 planu |
+| **Strategia GPW** | co miesiąc konkretne zlecenia dla Twojej kwoty (spółki, sztuki, udział gotówki), dziennik wykonanych transakcji, wynik na tle WIG i warunki przerwania, które same wyłączają zakupy; zlecenia składasz sam. W teście 2000–2026 lepsza od WIG, ale w ostatnich 3 latach słabsza: sekcja 18 planu |
 | **Mój portfel** | prawdziwe pozycje wpisane ręcznie: prognoza wahań wobec profilu ryzyka, udział pozycji w ryzyku, zależność od walut i surowców; bez zleceń |
 | **Sizing** | risk-per-trade 0,5% kapitału, cap 15% na pozycję, min. ticket 50 zł |
 | **Dashboard** | equity curve, przegląd rynku, statystyki sygnałów, pozycje, zlecenia, ranking analizy |

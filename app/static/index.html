@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trading Desk</title>
-<link rel="stylesheet" href="/static/styles.css?v=20261225-2">
+<link rel="stylesheet" href="/static/styles.css?v=20261225-3">
 </head>
 <body>
 <header>
@@ -155,6 +155,10 @@
       <h2>Decyzja na ten miesiąc <span class="hint" id="strategyHint"></span></h2>
       <div class="stat-row" id="strategyStats"></div>
       <ul class="notes" id="strategyNotes"></ul>
+    </div>
+    <div class="card">
+      <h2>Kiedy przerwać <span class="hint">warunki zapisane przed startem, liczone po każdej sesji; przekroczenie wyłącza zakupy</span></h2>
+      <table id="strategyGuard"></table>
     </div>
     <div class="card">
       <h2>Zlecenia do złożenia u brokera <span class="hint">z limitem blisko ostatniego kursu; po wykonaniu popraw cenę i liczbę, potem kliknij Wykonane</span></h2>
@@ -347,11 +351,11 @@
 
 <!-- ?v= is bumped per deploy: the browser cached a stale app.js and kept
      rendering the previous candle colours after a fix. -->
-<script src="/static/app.js?v=20261225-2"></script>
-<script src="/static/fundamentals.js?v=20261225-2"></script>
-<script src="/static/analytics.js?v=20261225-2"></script>
-<script src="/static/strategy.js?v=20261225-2"></script>
-<script src="/static/holdings.js?v=20261225-2"></script>
-<script src="/static/backtest.js?v=20261225-2"></script>
+<script src="/static/app.js?v=20261225-3"></script>
+<script src="/static/fundamentals.js?v=20261225-3"></script>
+<script src="/static/analytics.js?v=20261225-3"></script>
+<script src="/static/strategy.js?v=20261225-3"></script>
+<script src="/static/holdings.js?v=20261225-3"></script>
+<script src="/static/backtest.js?v=20261225-3"></script>
 </body>
 </html>

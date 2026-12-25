@@ -675,6 +675,8 @@ Liczby różnią się od tabeli wyżej, bo to jeden ciągły przebieg od 2000 ro
 3. **Przerwać**, gdy spadek rachunku przekroczy 29% (półtora raza najgorszy w teście) albo ranking przegra z uniwersum o ponad 21 pp w 12 miesięcy.
 4. Przegrana z WIG w pojedynczym roku nie jest powodem do przerwania: w teście zdarzyła się w 10 z 27 lat.
 5. **Podatek:** obrót 5–8 razy rocznie oznacza coroczne rozliczenie zysków. Podatek 19% obniża 17,0% do ok. 14,1% rocznie, więc właściwe miejsce to IKE, IKZE lub OKI.
+   **Doprecyzowanie z 2026-12-25, przed pierwszą decyzją:** porównanie z uniwersum robimy raz na 12 miesięcy od startu, jak w pierwotnym zapisie (sekcja 14). Granica 21 pp pochodzi z lat kalendarzowych. Sprawdzana co miesiąc zadziałałaby w teście w 22 z 311 okien, w tym w dobrych latach 2004, 2006 i 2010 **[F]**.
+   Aplikacja liczy warunki 2 i 3 po każdej sesji (`gpw_strategy.guard`). Przekroczenie wyłącza zakupy, sprzedaże zostają. Koszt to różnica między ceną transakcji a zamknięciem tej samej sesji plus prowizja, oceniany od 20 transakcji.
 6. Automatyczne wysyłanie zleceń przez API brokera to osobna decyzja właściciela, najwcześniej po przeglądzie.
 
 ---

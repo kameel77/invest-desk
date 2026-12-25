@@ -27,6 +27,14 @@ function renderStrategy(d) {
   ].join("") : "";
   $("#strategyNotes").innerHTML = d.notes.map((n) => `<li>${sEsc(n)}</li>`).join("");
 
+  const share = (v) => `${v > 0 ? "+" : ""}${fmt(v * 100, 1)}%`;
+  table($("#strategyGuard"), [
+    { label: "Warunek", render: (g) => g.label },
+    { label: "Teraz", num: true, render: (g) => (g.value === null ? `<span class="muted">${sEsc(g.wait)}</span>` : share(g.value)) },
+    { label: "Granica", num: true, render: (g) => share(g.limit) },
+    { label: "", render: (g) => ({ ok: '<span class="pos">w normie</span>', stop: '<b class="neg">STOP</b>', wait: '<span class="muted">za wcześnie</span>' }[g.state]) },
+  ], d.guard);
+
   const a = d.account;
   table($("#strategyOrders"), [
     { label: "Ruch", render: (o) => `<b class="${o.side === "kup" ? "pos" : "neg"}">${o.side}</b>` },
@@ -44,6 +52,7 @@ function renderStrategy(d) {
     sEmpty("#strategyOrders", !d.decision ? "Zlecenia pojawią się po pierwszej decyzji, na początku miesiąca."
       : !d.decision.current ? "Brak zleceń: nie ma decyzji na ten miesiąc."
       : !(a && a.value > 0) ? "Wpisz niżej wpłatę, a pojawią się zlecenia dopasowane do kwoty."
+      : d.guard.some((g) => g.state === "stop") ? "Zakupy wyłączone, bo przekroczony jest warunek przerwania."
       : "Nic do zrobienia. Portfel zgadza się z decyzją.");
   }
 
