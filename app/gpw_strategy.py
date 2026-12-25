@@ -253,7 +253,8 @@ def report(today: Optional[dt.date] = None) -> dict[str, Any]:
     out: dict[str, Any] = {"evidence": EVIDENCE, "ledger": rows[::-1], "decision": None, "orders": [], "positions": [],
                            "guard": [], "notes": [], "preview": (market or {}).get("preview"), "ready": market is not None}
     if market is None:
-        out["notes"].append("Brak notowań GPW. Uruchom zadanie dzienne: ./install_service.sh")
+        out["notes"].append("Brak notowań GPW. " + ("Serwer pobiera je w zadaniu dziennym, za pierwszym razem trwa to kilkanaście minut."
+                                                  if config.DAILY else "Uruchom zadanie dzienne: ./install_service.sh"))
         return out
     quotes, notes = market["companies"], out["notes"]
     out["last_session"] = market["last_session"]

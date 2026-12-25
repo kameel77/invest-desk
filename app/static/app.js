@@ -867,7 +867,8 @@ async function refreshAll() {
   await Promise.allSettled([loadAccount(), loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadGpwPaper(), loadDaily(), loadMarket(), loadAnalytics(), loadAnalysis(), loadHome()]);
 }
 
-(async function init() {
+// The screens live in scripts loaded after this one, so wait for all of them.
+document.addEventListener("DOMContentLoaded", async () => {
   try {
     initChartHover();
     api("/api/health").then((h) => { $("#logoutForm").hidden = !h.login; }).catch(() => {});
@@ -889,4 +890,4 @@ async function refreshAll() {
   setInterval(() => { loadAccount().catch(() => {}); }, 30000);
   setInterval(() => { loadDaily().catch(() => {}); }, 600000);
   setInterval(() => { if ($("#view-market").classList.contains("active")) loadMarket().catch(() => {}); }, 60000);
-})();
+});

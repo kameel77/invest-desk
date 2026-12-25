@@ -92,8 +92,8 @@ async function loadFundamentals() {
       ]),
       fundBox("Dywidenda", [
         ["Dywidenda roczna", fmt(d.dividend_rate)],
-        ["Stopa dywidendy", pct(d.dividend_yield)],
-        ["Wypłacalność", pct(d.payout_ratio)],
+        ["Stopa dywidendy", d.dividend_rate && d.price ? pctRaw(d.dividend_rate / d.price) : "—"],
+        ["Część zysku na dywidendę", pctRaw(d.payout_ratio)],
         ["Data odcięcia", fundDate(d.ex_dividend_date)],
       ]),
       fundBox("Analitycy", [
