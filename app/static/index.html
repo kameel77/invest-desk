@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trading Desk</title>
-<link rel="stylesheet" href="/static/styles.css?v=20261225-1">
+<link rel="stylesheet" href="/static/styles.css?v=20261225-2">
 </head>
 <body>
 <header>
@@ -22,6 +22,7 @@
   <button class="tab active" data-view="dashboard">Pulpit</button>
   <button class="tab" data-view="signals">Sygnały</button>
   <button class="tab" data-view="positions">Pozycje</button>
+  <button class="tab" data-view="strategy">Strategia GPW</button>
   <button class="tab" data-view="holdings">Mój portfel</button>
   <button class="tab" data-view="decisions">Dziennik</button>
   <button class="tab" data-view="market">Rynek</button>
@@ -140,6 +141,38 @@
         <table id="gpwPaperTable"></table>
         <p class="hint" id="dailyHint"></p>
       </div>
+    </div>
+  </section>
+
+  <!-- STRATEGY -->
+  <section class="view" id="view-strategy">
+    <div class="card">
+      <h2>Co mówi test <span class="hint">zysk rocznie po kosztach, przed podatkiem; w nawiasie najgłębszy spadek</span></h2>
+      <table id="strategyEvidence"></table>
+      <p class="verdict" id="strategyVerdict"></p>
+    </div>
+    <div class="card">
+      <h2>Decyzja na ten miesiąc <span class="hint" id="strategyHint"></span></h2>
+      <div class="stat-row" id="strategyStats"></div>
+      <ul class="notes" id="strategyNotes"></ul>
+    </div>
+    <div class="card">
+      <h2>Zlecenia do złożenia u brokera <span class="hint">z limitem blisko ostatniego kursu; po wykonaniu popraw cenę i liczbę, potem kliknij Wykonane</span></h2>
+      <table id="strategyOrders"></table>
+    </div>
+    <div class="card">
+      <h2>Mój rachunek strategii <span class="hint">prawdziwe pieniądze, zapisane tylko na tym komputerze</span></h2>
+      <div class="stat-row" id="strategyAccount"></div>
+      <form class="form-row" id="strategyDeposit">
+        <input id="strategyAmount" type="text" inputmode="decimal" placeholder="wpłata, np. 10 000" title="Kwota w PLN, z minusem wypłata" autocomplete="off" required>
+        <input id="strategyDay" type="date" title="Data, domyślnie dziś">
+        <button class="btn" type="submit">Zapisz wpłatę</button>
+      </form>
+      <table id="strategyPositions"></table>
+    </div>
+    <div class="card">
+      <h2>Dziennik <span class="hint">pomyłkę usuń i wpisz jeszcze raz</span></h2>
+      <table id="strategyLedger"></table>
     </div>
   </section>
 
@@ -314,10 +347,11 @@
 
 <!-- ?v= is bumped per deploy: the browser cached a stale app.js and kept
      rendering the previous candle colours after a fix. -->
-<script src="/static/app.js?v=20261225-1"></script>
-<script src="/static/fundamentals.js?v=20261225-1"></script>
-<script src="/static/analytics.js?v=20261225-1"></script>
-<script src="/static/holdings.js?v=20261225-1"></script>
-<script src="/static/backtest.js?v=20261225-1"></script>
+<script src="/static/app.js?v=20261225-2"></script>
+<script src="/static/fundamentals.js?v=20261225-2"></script>
+<script src="/static/analytics.js?v=20261225-2"></script>
+<script src="/static/strategy.js?v=20261225-2"></script>
+<script src="/static/holdings.js?v=20261225-2"></script>
+<script src="/static/backtest.js?v=20261225-2"></script>
 </body>
 </html>

@@ -630,3 +630,49 @@ Pełny opis w `research/strategy_study.py`. Jedna strategia, bez wariantów:
 Okresy otwierane po kolei, następny tylko po zaliczeniu poprzedniego: znany (2005-01 – 2023-08), nietknięty wczesny (przed 2005) i skarbiec (po 2023-08), jeden raz.
 
 **Znane słabości, których zaliczenie nie naprawia:** ranking ma formalny werdykt NIEWAŻNY (próg 2% z 15.3) i DSR 0,80 wobec wymaganego 0,95. Siedem nietkniętych lat może przewagę obalić, ale nie dowieść (błąd ok. 5 pp rocznie).
+
+### 18.2. Wynik (2026-12-25)
+
+**Werdykt wg zapisanych zasad: ODPADA na skarbcu.** Ranking pokonał średnią segmentu, ale nie WIG, a wymagane było jedno i drugie. Skarbiec jest zużyty.
+
+Po kosztach 0,50% na stronę, przed podatkiem **[F]**:
+
+| Okres | Strategia (MDD) | Ranking bez hamulca (MDD) | Uniwersum | WIG (MDD) | Ranking nad uniwersum, 90% CI |
+|---|---|---|---|---|---|
+| 2000-01 – 2004-12, nietknięty | 22,9% (-7%) | 27,4% (-19%) | 12,3% | 5,9% (-46%) | +12,0 pp [+1,4; +22,2] |
+| 2005-01 – 2023-08, znany | 14,9% (-19%) | 16,7% (-69%) | 6,9% | 4,9% (-67%) | +7,6 pp [+2,4; +12,5] |
+| 2023-09 – 2026-10, skarbiec | 23,5% (-8%) | 26,7% (-8%) | 10,7% | **33,0%** (-9%) | +13,9 pp [+5,8; +21,9] |
+
+- **Co się potwierdziło:** wybór spółek w obu nietkniętych okresach i hamulec w bessach (2008: 0% wobec -51% WIG).
+- **Co się nie potwierdziło:** przewaga nad WIG w hossie dużych spółek. Strategia celowo pomija 20 największych, a one ciągnęły indeks. Cały okres 2000–2026: 17,0% wobec 8,1% WIG, lepiej w 17 z 27 lat kalendarzowych i w 77% trzyletnich okien.
+- Od 2008 roku spokojniej: 11,1% rocznie wobec 6,4% WIG. Lata 2000–2007 (32% rocznie) zawyżają średnią i nie należy na nie liczyć.
+
+**Próba podważenia, przed otwarciem skarbca, 2005–2023 [F]:**
+
+| Zmiana | CAGR strategii | Ranking nad uniwersum |
+|---|---|---|
+| bez zmian | 14,2% | +7,7 pp |
+| realizacja 5 sesji później | 13,1% | +6,8 pp |
+| tylko spółki handlowane codziennie | 15,1% | +8,2 pp |
+| bez 10 najlepszych spółek | 13,7% | +6,2 pp |
+| 5 sesji później i koszt 1% na stronę | 10,2% | +3,1 pp |
+| koszt 1,5% na stronę | 8,3% | +0,2 pp |
+
+Liczby różnią się od tabeli wyżej, bo to jeden ciągły przebieg od 2000 roku. **Koszt transakcji decyduje o wszystkim**: przy 1,5% na stronę przewaga wyboru znika.
+
+### 18.3. Prowadzenie w aplikacji
+
+`app/gpw_strategy.py`, zakładka „Strategia GPW”, `/api/strategy`. Decyzja jest ta sama co na rachunku papierowym `strategy`; aplikacja przelicza ją na sztuki według prawdziwych kursów i kwoty właściciela. Zlecenia składa właściciel, a wykonane wpisuje do dziennika. Obok wyniku widać te same wpłaty w WIG.
+
+- **Zgodność z testem [F]:** 70 miesięcy (2021-01 – 2026-10) przez kod produkcyjny dało +227% wobec +229% w teście.
+- Pomijane są zmiany poniżej 20% pozycji, żeby nie płacić za drobne ruchy. Tego uproszczenia test nie obejmował.
+- Zlecenie jest rozkładane na sesje tak, żeby nie przekraczać 10% dziennego obrotu spółki.
+
+### 18.4. Zasady na przyszłość, zapisane przed startem [O]
+
+1. Zacząć od rachunku papierowego albo kwoty, której strata nie boli. Przegląd po 12 miesiącach.
+2. **Mierzyć prawdziwy koszt transakcji.** Jeśli średnio przekracza 1% na stronę, przerwać.
+3. **Przerwać**, gdy spadek rachunku przekroczy 29% (półtora raza najgorszy w teście) albo ranking przegra z uniwersum o ponad 21 pp w 12 miesięcy.
+4. Przegrana z WIG w pojedynczym roku nie jest powodem do przerwania: w teście zdarzyła się w 10 z 27 lat.
+5. **Podatek:** obrót 5–8 razy rocznie oznacza coroczne rozliczenie zysków. Podatek 19% obniża 17,0% do ok. 14,1% rocznie, więc właściwe miejsce to IKE, IKZE lub OKI.
+6. Automatyczne wysyłanie zleceń przez API brokera to osobna decyzja właściciela, najwcześniej po przeglądzie.

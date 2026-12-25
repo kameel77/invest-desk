@@ -360,8 +360,9 @@ async function loadGpwPaper() {
   $("#gpwPaperHint").textContent = d.started
     ? `osobny rachunek w PLN, notowania do ${d.last_session}`
     : "czeka na pierwszą decyzję na początku miesiąca: python -m tools.run_gpw_paper";
-  const names = { ranking: "Ranking (po kosztach)", universe: "Całe uniwersum (bez kosztów)" };
+  const names = { ranking: "Ranking (po kosztach)", strategy: "Strategia z hamulcem ryzyka (po kosztach)", universe: "Całe uniwersum (bez kosztów)" };
   const picks = (b) => (b.name === "universe" ? `${Object.keys(b.last_decision.names).length} spółek po równo`
+    : b.name === "strategy" ? `te same spółki co ranking, w akcjach ${fmt(b.last_decision.brake.share * 100, 0)}%`
     : Object.values(b.last_decision.names).map(esc).join(", "));
   table($("#gpwPaperTable"), [
     { label: "Rachunek", render: (b) => `<b>${names[b.name]}</b>` },
@@ -748,6 +749,7 @@ function switchView(name) {
   if (name === "decisions") loadDecisions();
   if (name === "scanner") loadAnalysis();
   if (name === "signals") loadSignals();
+  if (name === "strategy") loadStrategy().catch((e) => toast(`Strategia: ${e.message}`, true));
   if (name === "holdings") loadHoldings().catch((e) => toast(`Portfel: ${e.message}`, true));
 }
 

@@ -157,6 +157,18 @@ CREATE TABLE IF NOT EXISTS holdings (
     qty      REAL NOT NULL
 );
 
+-- Real money run by the GPW strategy: deposits and executed trades, entered by the owner.
+CREATE TABLE IF NOT EXISTS strategy_ledger (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    day     TEXT NOT NULL,
+    company TEXT,               -- NULL for a deposit or a withdrawal
+    name    TEXT,
+    qty     REAL NOT NULL DEFAULT 0,
+    price   REAL NOT NULL DEFAULT 0,
+    fee     REAL NOT NULL DEFAULT 0,
+    cash    REAL NOT NULL       -- effect on cash
+);
+
 CREATE TABLE IF NOT EXISTS watchlist (
     symbol  TEXT PRIMARY KEY,
     added_ts INTEGER NOT NULL,

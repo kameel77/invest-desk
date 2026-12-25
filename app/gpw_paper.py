@@ -4,9 +4,10 @@ Same principle as ``etf_paper``: only decisions are stored, never overwritten,
 and fills are derived by replaying them on quotes. A decision is filled at the
 first session **close** after it was made, as in the backtest.
 
-Two books run side by side: ``ranking`` (up to 20 companies, with costs) and
-``universe`` (all 150 candidates at equal weight, without costs), which is what
-the ranking has to beat.
+Three books run side by side: ``ranking`` (up to 20 companies, with costs),
+``strategy`` (the same companies with the risk brake of
+``research.strategy_study``, the rest in cash) and ``universe`` (all 150
+candidates at equal weight, without costs), which is what the ranking has to beat.
 
 Quotes come from the exchange archive, which the server does not read. The
 state is computed by ``tools/run_gpw_paper.py`` and saved for the dashboard.
@@ -24,7 +25,7 @@ import pandas as pd
 
 from . import config, db
 
-BOOKS = ("ranking", "universe")
+BOOKS = ("ranking", "universe", "strategy")
 START_CASH = 100_000.0       # PLN, so a position is about 5 000
 WARSAW = ZoneInfo("Europe/Warsaw")
 MARKET_CLOSE = dt.time(17, 5)
@@ -50,23 +51,34 @@ def decided(signal: dt.date) -> bool:
     return row[0] >= len(BOOKS)
 
 
-def record(signal: dt.date, names: Mapping[str, Mapping[str, str]], now: Optional[float] = None) -> None:
-    """Store equal weights for one month. ``names`` maps a book to {company id: name}. Existing decisions stay."""
+def record(signal: dt.date, names: Mapping[str, Mapping[str, str]], now: Optional[float] = None,
+           brake: Optional[Mapping[str, Any]] = None) -> None:
+    """Store equal weights for one month. ``names`` maps a book to {company id: name}. Existing decisions stay.
+
+    ``brake`` applies to the strategy book: ``share`` is invested, the rest is cash.
+    """
     if set(names) != set(BOOKS) or not all(names.values()):
         raise ValueError(f"expected companies for {BOOKS}")
+    brake = dict(brake or {"share": 1.0})
+
+    def row(book: str, chosen: Mapping[str, str]) -> tuple:
+        share, meta = 1.0, {"names": dict(chosen)}
+        if book == "strategy":
+            share, meta["brake"] = brake["share"], brake
+        weights = dict.fromkeys(chosen, share / len(chosen)) if share else {}
+        return book, str(signal), now, json.dumps(weights), json.dumps(meta)
     now = time.time() if now is None else now
     with db.tx() as conn:
         conn.executemany(
             "INSERT OR IGNORE INTO gpw_paper(book, signal_date, decided_at, weights, meta) VALUES (?,?,?,?,?)",
-            [(book, str(signal), now, json.dumps(dict.fromkeys(n, 1 / len(n))), json.dumps({"names": dict(n)}))
-             for book, n in names.items()])
+            [row(book, chosen) for book, chosen in names.items()])
 
 
 def load(book: str) -> list[dict[str, Any]]:
     rows = db.get_conn().execute(
         "SELECT signal_date, decided_at, weights, meta FROM gpw_paper WHERE book=? ORDER BY signal_date", (book,))
     return [{"signal_date": r["signal_date"], "decided_at": r["decided_at"],
-             "weights": json.loads(r["weights"]), "names": json.loads(r["meta"])["names"]} for r in rows.fetchall()]
+             "weights": json.loads(r["weights"]), **json.loads(r["meta"])} for r in rows.fetchall()]
 
 
 def replay(decisions: list[dict[str, Any]], prices: pd.DataFrame, wig: pd.Series, cost_per_side: float,
@@ -75,6 +87,7 @@ def replay(decisions: list[dict[str, Any]], prices: pd.DataFrame, wig: pd.Series
 
     ``prices`` holds total return indices (sessions x company ids, NaN without a
     quote). A company without a quote keeps its last price, as in the backtest.
+    Weights may add up to less than one; the rest is cash without interest.
     """
     known = prices.ffill()
     fills: dict[pd.Timestamp, dict[str, Any]] = {}
@@ -87,11 +100,11 @@ def replay(decisions: list[dict[str, Any]], prices: pd.DataFrame, wig: pd.Series
         else:
             fills[day] = d
 
-    value, units, names = start_cash, pd.Series(dtype=float), {}
+    value, cash, units, names = start_cash, start_cash, pd.Series(dtype=float), {}
     curve, trades = [], []
     for day in prices.index[prices.index >= min(fills)] if fills else []:
         if len(units):
-            value = float((units * known.loc[day, units.index]).sum())
+            value = cash + float((units * known.loc[day, units.index]).sum())
         if day in fills:
             target = pd.Series(fills[day]["weights"], dtype=float)
             price = known.loc[day, target.index]
@@ -101,6 +114,7 @@ def replay(decisions: list[dict[str, Any]], prices: pd.DataFrame, wig: pd.Series
             turnover = float((target * value).sub(now_held, fill_value=0.0).abs().sum())
             value -= turnover * cost_per_side
             units, names = target * value / price, fills[day]["names"]
+            cash = value * (1 - float(target.sum())) if len(target) else value
             trades.append({"date": str(day.date()), "signal_date": fills[day]["signal_date"],
                            "turnover_pct": round(turnover / value * 100, 1), "cost": round(turnover * cost_per_side, 2)})
         curve.append((day, value))
@@ -115,6 +129,7 @@ def replay(decisions: list[dict[str, Any]], prices: pd.DataFrame, wig: pd.Series
         "wig_return_pct": round(float(wig.iloc[-1] / wig[min(fills)] - 1) * 100, 2) if fills else 0.0,
         "max_drawdown_pct": round(float((path / path.cummax() - 1).min()) * 100, 2),
         "positions": sorted(positions, key=lambda p: -p["weight"]), "rebalances": trades,
+        "invested": round(1 - cash / value, 4),
         "curve": [{"date": str(d.date()), "equity": round(v, 2)} for d, v in curve],
         "pending": pending,
     }
@@ -124,7 +139,7 @@ def summary(prices: pd.DataFrame, wig: pd.Series, cost_per_side: float) -> dict[
     decisions = {b: load(b) for b in BOOKS}
     if not any(decisions.values()):
         return {"started": False, "books": {}}
-    cost = {"ranking": cost_per_side, "universe": 0.0}
+    cost = {"ranking": cost_per_side, "strategy": cost_per_side, "universe": 0.0}
     return {"started": True, "last_session": str(prices.index[-1].date()),
             "books": {b: {**replay(d, prices, wig, cost[b]), "last_decision": d[-1]} for b, d in decisions.items()}}
 
@@ -133,12 +148,15 @@ def state_path() -> Path:
     return Path(config.DATA_DIR) / "gpw" / "paper.json"
 
 
-def save_state(state: Mapping[str, Any]) -> None:
-    path = state_path()
+def write_json(path: Path, state: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
+
+
+def save_state(state: Mapping[str, Any]) -> None:
+    write_json(state_path(), state)
 
 
 def read_state() -> dict[str, Any]:

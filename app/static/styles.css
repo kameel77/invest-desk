@@ -215,7 +215,10 @@ canvas { width: 100%; display: block; }
 #toast.show { opacity: 1; }
 #toast.err { border-left-color: var(--red); }
 
-#view-holdings .card { margin-bottom: 16px; }
+#view-holdings .card, #view-strategy .card { margin-bottom: 16px; }
 .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; font-size: 13px; }
 .notes { margin: 14px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
 .notes:empty { display: none; }
+.verdict { margin: 12px 0 0; font-size: 13px; }
+input[type=date] { background: var(--bg); color: inherit; color-scheme: dark; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+.cell-input { width: 84px; text-align: right; }
