@@ -19,7 +19,7 @@ skalowanym pod małe tickety.
 | **Strategia GPW** | co miesiąc konkretne zlecenia dla Twojej kwoty (spółki, sztuki, udział gotówki), dziennik wykonanych transakcji, wynik na tle WIG i warunki przerwania, które same wyłączają zakupy; zlecenia składasz sam. W teście 2000–2026 lepsza od WIG, ale w ostatnich 3 latach słabsza: sekcja 18 planu |
 | **Mój portfel** | prawdziwe pozycje wpisane ręcznie: prognoza wahań wobec profilu ryzyka, udział pozycji w ryzyku, zależność od walut i surowców; bez zleceń |
 | **Sizing** | risk-per-trade 0,5% kapitału, cap 15% na pozycję, min. ticket 50 zł |
-| **Dashboard** | menu podzielone na prawdziwe pieniądze, symulację oraz rynek i testy; pulpit zaczyna się od tego, co jest do zrobienia; działa też na telefonie. |
+| **Dashboard** | menu podzielone na prawdziwe pieniądze, symulację oraz rynek i testy; pulpit zaczyna się od tego, co jest do zrobienia; działa też na telefonie. Jasny lub ciemny widok przełącza przycisk na dole menu (na telefonie: w prawym górnym rogu), wybór zapamiętuje przeglądarka. |
 | **Poradnik** | ekran z instrukcją krok po kroku; każde pole ma objaśnienie po najechaniu lub dotknięciu: co pokazuje i jak z niego korzystać (`app/static/help.js`, nowe pole bez opisu zatrzymuje testy) |
 | **Logowanie** | jedno hasło (`TD_PASSWORD`); bez niego aplikacja działa tylko na komputerze, na którym jest uruchomiona |
 | **Wykres** | modal pełnoekranowy, świece + wolumen, crosshair OHLCV, zakres 3M–2R, 3 zakładki (Wykres / Analiza / Dane spółki) |
