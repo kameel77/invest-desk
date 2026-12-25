@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, daily, db, etf_paper, execution, fundamentals, gpw_paper, gpw_strategy, holdings, market, scanner, signals
+from . import auth, config, daily, db, etf_paper, execution, fundamentals, gpw_paper, gpw_strategy, holdings, market, scanner, signals
 
 logging.basicConfig(
     level=logging.INFO,
@@ -29,6 +29,8 @@ app = FastAPI(
     description="Signal generation and paper trading across GPW and US markets.",
     version="1.0.0",
 )
+
+app.add_middleware(auth.PasswordGate)
 
 _scan_lock = asyncio.Lock()
 _scan_task: Optional[asyncio.Task] = None
@@ -121,6 +123,7 @@ class WatchIn(BaseModel):
 async def health() -> dict[str, Any]:
     return {
         "status": "ok",
+        "login": bool(config.PASSWORD),
         "time": int(time.time()),
         "alpaca_realtime": config.ALPACA_REALTIME,
         "starting_cash": config.STARTING_CASH,

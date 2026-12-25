@@ -19,7 +19,8 @@ skalowanym pod małe tickety.
 | **Strategia GPW** | co miesiąc konkretne zlecenia dla Twojej kwoty (spółki, sztuki, udział gotówki), dziennik wykonanych transakcji, wynik na tle WIG i warunki przerwania, które same wyłączają zakupy; zlecenia składasz sam. W teście 2000–2026 lepsza od WIG, ale w ostatnich 3 latach słabsza: sekcja 18 planu |
 | **Mój portfel** | prawdziwe pozycje wpisane ręcznie: prognoza wahań wobec profilu ryzyka, udział pozycji w ryzyku, zależność od walut i surowców; bez zleceń |
 | **Sizing** | risk-per-trade 0,5% kapitału, cap 15% na pozycję, min. ticket 50 zł |
-| **Dashboard** | equity curve, przegląd rynku, statystyki sygnałów, pozycje, zlecenia, ranking analizy |
+| **Dashboard** | menu podzielone na prawdziwe pieniądze, symulację oraz rynek i testy; pulpit zaczyna się od tego, co jest do zrobienia; działa też na telefonie. |
+| **Logowanie** | jedno hasło (`TD_PASSWORD`); bez niego aplikacja działa tylko na komputerze, na którym jest uruchomiona |
 | **Wykres** | modal pełnoekranowy, świece + wolumen, crosshair OHLCV, zakres 3M–2R, 3 zakładki (Wykres / Analiza / Dane spółki) |
 | **Fundamentały** | profil, wycena, rentowność, bilans, dywidenda, analitycy (Yahoo quoteSummary, cookie+crumb) |
 | **Backtesting** | symulacja bez look-ahead, sweep parametrów, metryki (PF, Sharpe, max DD) |
@@ -409,6 +410,7 @@ export ALPACA_SECRET_KEY=...
 | Zmienna | Domyślnie | Znaczenie |
 |---|---|---|
 | `TD_PORT` | `8770` | Port serwera |
+| `TD_PASSWORD` | — | Hasło, co najmniej 12 znaków. Wymagane przy wejściu z innego urządzenia; na własnym komputerze niepotrzebne |
 | `TD_STARTING_CASH` | `10000` | Kapitał startowy (PLN / USD) |
 | `TD_COMMISSION_PCT` | `0.0035` | Prowizja % (GPW retail) |
 | `TD_COMMISSION_MIN` | `1.00` | Prowizja minimalna |
@@ -424,6 +426,25 @@ export ALPACA_SECRET_KEY=...
 | `TD_US_SLOT_PCT` | `0.20` | Docelowa alokacja kapitału na slot US |
 | `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` | — | Włącza real-time US |
 
+
+## Kopia na serwerze
+
+Najpierw ustaw `TD_PASSWORD`, potem wdrażaj. Bez hasła aplikacja pokaże pod adresem
+sieciowym tylko informację, że jest zamknięta.
+
+- **HTTPS jest potrzebny.** Po zwykłym HTTP hasło i dane idą otwartym tekstem. Aplikacja
+  sama nie szyfruje, robi to serwer pośredniczący (np. Coolify po wpisaniu domeny z `https://`).
+- **Sesja trwa 30 dni.** „Wyloguj się” usuwa ją z danej przeglądarki. Zmiana hasła wylogowuje wszystkich.
+- **Zgadywanie hasła** jest ograniczone do 10 błędnych prób na minutę, liczonych łącznie dla wszystkich.
+- **Katalog danych musi być trwały** (`TD_DATA_DIR`): jest w nim baza i klucz sesji `session.key`.
+- `GET /api/health` odpowiada bez logowania samym `{"status":"ok"}`, więc nadaje się do kontroli działania.
+
+Własny skrypt loguje się tak samo jak przeglądarka:
+
+```bash
+curl -c sesja.txt --data-urlencode "password=$TD_PASSWORD" https://twoj-adres/login
+curl -b sesja.txt https://twoj-adres/api/account
+```
 
 ## Strategia (domyślna)
 
