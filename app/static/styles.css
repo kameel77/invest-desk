@@ -65,6 +65,7 @@ tr.clickable { cursor: pointer; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .pos { color: var(--green); }
 .neg { color: var(--red); }
+.banner { margin: 12px 24px 0; padding: 10px 14px; border: 1px solid var(--red); border-radius: 8px; font-size: 13px; }
 .badge { padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
 .badge.buy { background: rgba(63,185,80,.15); color: var(--green); }
 .badge.sell { background: rgba(248,81,73,.15); color: var(--red); }
@@ -213,3 +214,11 @@ canvas { width: 100%; display: block; }
 }
 #toast.show { opacity: 1; }
 #toast.err { border-left-color: var(--red); }
+
+#view-holdings .card, #view-strategy .card { margin-bottom: 16px; }
+.form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; font-size: 13px; }
+.notes { margin: 14px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+.notes:empty { display: none; }
+.verdict { margin: 12px 0 0; font-size: 13px; }
+input[type=date] { background: var(--bg); color: inherit; color-scheme: dark; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+.cell-input { width: 84px; text-align: right; }

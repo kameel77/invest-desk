@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trading Desk</title>
-<link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/styles.css?v=20261225-3">
 </head>
 <body>
 <header>
@@ -22,11 +22,14 @@
   <button class="tab active" data-view="dashboard">Pulpit</button>
   <button class="tab" data-view="signals">Sygnały</button>
   <button class="tab" data-view="positions">Pozycje</button>
+  <button class="tab" data-view="strategy">Strategia GPW</button>
+  <button class="tab" data-view="holdings">Mój portfel</button>
   <button class="tab" data-view="decisions">Dziennik</button>
   <button class="tab" data-view="market">Rynek</button>
   <button class="tab" data-view="scanner">Skaner</button>
   <button class="tab" data-view="backtest">Backtest</button>
 </nav>
+<div class="banner" id="dailyBanner" hidden></div>
 
 <main>
   <!-- DASHBOARD -->
@@ -131,6 +134,79 @@
         <h2>Zlecenia</h2>
         <table id="ordersTable"></table>
       </div>
+      <div class="card span3">
+        <h2>Koszyk ETF, paper trading <span class="hint" id="etfPaperHint"></span></h2>
+        <table id="etfPaperTable"></table>
+        <h2>Ranking spółek GPW, paper trading <span class="hint" id="gpwPaperHint"></span></h2>
+        <table id="gpwPaperTable"></table>
+        <p class="hint" id="dailyHint"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- STRATEGY -->
+  <section class="view" id="view-strategy">
+    <div class="card">
+      <h2>Co mówi test <span class="hint">zysk rocznie po kosztach, przed podatkiem; w nawiasie najgłębszy spadek</span></h2>
+      <table id="strategyEvidence"></table>
+      <p class="verdict" id="strategyVerdict"></p>
+    </div>
+    <div class="card">
+      <h2>Decyzja na ten miesiąc <span class="hint" id="strategyHint"></span></h2>
+      <div class="stat-row" id="strategyStats"></div>
+      <ul class="notes" id="strategyNotes"></ul>
+    </div>
+    <div class="card">
+      <h2>Kiedy przerwać <span class="hint">warunki zapisane przed startem, liczone po każdej sesji; przekroczenie wyłącza zakupy</span></h2>
+      <table id="strategyGuard"></table>
+    </div>
+    <div class="card">
+      <h2>Zlecenia do złożenia u brokera <span class="hint">z limitem blisko ostatniego kursu; po wykonaniu popraw cenę i liczbę, potem kliknij Wykonane</span></h2>
+      <table id="strategyOrders"></table>
+    </div>
+    <div class="card">
+      <h2>Mój rachunek strategii <span class="hint">prawdziwe pieniądze, zapisane tylko na tym komputerze</span></h2>
+      <div class="stat-row" id="strategyAccount"></div>
+      <form class="form-row" id="strategyDeposit">
+        <input id="strategyAmount" type="text" inputmode="decimal" placeholder="wpłata, np. 10 000" title="Kwota w PLN, z minusem wypłata" autocomplete="off" required>
+        <input id="strategyDay" type="date" title="Data, domyślnie dziś">
+        <button class="btn" type="submit">Zapisz wpłatę</button>
+      </form>
+      <table id="strategyPositions"></table>
+    </div>
+    <div class="card">
+      <h2>Dziennik <span class="hint">pomyłkę usuń i wpisz jeszcze raz</span></h2>
+      <table id="strategyLedger"></table>
+    </div>
+  </section>
+
+  <!-- HOLDINGS -->
+  <section class="view" id="view-holdings">
+    <div class="card">
+      <h2>Mój portfel <span class="hint">prawdziwe pozycje, zapisane tylko na tym komputerze; aplikacja niczego nie kupuje ani nie sprzedaje</span></h2>
+      <form class="form-row" id="holdingForm">
+        <input id="holdingSymbol" placeholder="ticker lub nazwa, np. KGH" autocomplete="off" required>
+        <input id="holdingQty" type="text" inputmode="decimal" placeholder="liczba sztuk" autocomplete="off" required>
+        <button class="btn" type="submit">Zapisz pozycję</button>
+      </form>
+      <form class="form-row" id="holdingSettings">
+        <label>Gotówka (PLN) <input id="holdingCash" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label>Profil ryzyka <select id="holdingProfile" class="mini-select"></select></label>
+        <button class="btn ghost" type="submit">Zapisz</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Ryzyko</h2>
+      <div class="stat-row" id="holdingStats"></div>
+      <ul class="notes" id="holdingNotes"></ul>
+    </div>
+    <div class="card">
+      <h2>Pozycje</h2>
+      <table id="holdingTable"></table>
+    </div>
+    <div class="card">
+      <h2>Od czego zależy portfel <span class="hint">historyczna zależność ponad ruch całego rynku, do 3 lat wstecz; to nie jest prognoza</span></h2>
+      <table id="holdingDrivers"></table>
     </div>
   </section>
 
@@ -275,9 +351,11 @@
 
 <!-- ?v= is bumped per deploy: the browser cached a stale app.js and kept
      rendering the previous candle colours after a fix. -->
-<script src="/static/app.js?v=20261010-1"></script>
-<script src="/static/fundamentals.js?v=20261010-1"></script>
-<script src="/static/analytics.js?v=20261010-1"></script>
-<script src="/static/backtest.js?v=20261010-1"></script>
+<script src="/static/app.js?v=20261225-3"></script>
+<script src="/static/fundamentals.js?v=20261225-3"></script>
+<script src="/static/analytics.js?v=20261225-3"></script>
+<script src="/static/strategy.js?v=20261225-3"></script>
+<script src="/static/holdings.js?v=20261225-3"></script>
+<script src="/static/backtest.js?v=20261225-3"></script>
 </body>
 </html>

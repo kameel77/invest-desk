@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import datetime as dt
 import logging
 import time
 from pathlib import Path
@@ -13,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, db, execution, fundamentals, market, scanner, signals
+from . import config, daily, db, etf_paper, execution, fundamentals, gpw_paper, gpw_strategy, holdings, market, scanner, signals
 
 logging.basicConfig(
     level=logging.INFO,
@@ -75,6 +76,29 @@ async def _scan_loop() -> None:
 
 # --- models ---------------------------------------------------------------
 
+class HoldingIn(BaseModel):
+    symbol: str = Field(min_length=1, max_length=60)
+    qty: float = Field(gt=0, allow_inf_nan=False)
+
+
+class DepositIn(BaseModel):
+    amount: float = Field(allow_inf_nan=False)     # negative for a withdrawal
+    day: Optional[dt.date] = None
+
+
+class StrategyTradeIn(BaseModel):
+    company: str = Field(min_length=1, max_length=20)
+    qty: int                                       # negative for a sale
+    price: float = Field(gt=0, allow_inf_nan=False)
+    fee: float = Field(0.0, ge=0, allow_inf_nan=False)
+    day: Optional[dt.date] = None
+
+
+class HoldingsSettingsIn(BaseModel):
+    cash: float = Field(ge=0, allow_inf_nan=False)
+    profile: str = Field(pattern="^(cautious|balanced|dynamic)$")
+
+
 class OrderIn(BaseModel):
     symbol: str
     qty: Optional[float] = None
@@ -104,6 +128,12 @@ async def health() -> dict[str, Any]:
         "watchlist_size": len(db.get_watchlist()),
         "last_scan": scanner.last_scan(),
     }
+
+
+@app.get("/api/daily")
+def daily_state() -> dict[str, Any]:
+    """Whether the daily job (backup, paper accounts, signal test) is running."""
+    return daily.status()
 
 
 @app.get("/api/account")
@@ -448,6 +478,80 @@ async def positions() -> dict[str, Any]:
 @app.get("/api/equity")
 async def equity_curve(limit: int = 500) -> dict[str, Any]:
     return {"curve": db.equity_curve(limit=limit)}
+
+
+@app.get("/api/etf-paper")
+def etf_paper_state() -> dict[str, Any]:
+    """ETF basket paper books. Read-only; decisions are made by tools.run_etf_paper."""
+    return etf_paper.summary()
+
+
+@app.get("/api/gpw-paper")
+def gpw_paper_state() -> dict[str, Any]:
+    """GPW ranking paper books, as of the last run of tools.run_gpw_paper."""
+    return gpw_paper.read_state()
+
+
+# --- real money run by the GPW strategy -----------------------------------
+
+@app.get("/api/strategy")
+def strategy_report() -> dict[str, Any]:
+    return gpw_strategy.report()
+
+
+@app.post("/api/strategy/deposit")
+def strategy_deposit(item: DepositIn) -> dict[str, Any]:
+    try:
+        return {"id": gpw_strategy.add_deposit(item.amount, item.day)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/strategy/trade")
+def strategy_trade(item: StrategyTradeIn) -> dict[str, Any]:
+    """Record a trade the owner has already made at the broker. Nothing is sent anywhere."""
+    try:
+        return {"id": gpw_strategy.add_trade(item.company, item.qty, item.price, item.fee, item.day)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.delete("/api/strategy/entry/{entry}")
+def strategy_remove(entry: int) -> dict[str, Any]:
+    try:
+        gpw_strategy.remove(entry)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"removed": entry}
+
+
+# --- the owner's real portfolio -------------------------------------------
+
+@app.get("/api/holdings")
+async def holdings_report() -> dict[str, Any]:
+    await holdings.refresh()
+    return await asyncio.to_thread(holdings.report)
+
+
+@app.post("/api/holdings")
+async def holdings_save(item: HoldingIn) -> dict[str, Any]:
+    """Add a position or replace its quantity."""
+    found = await holdings.add(item.symbol, item.qty)
+    if not found:
+        raise HTTPException(404, f"nie znaleziono instrumentu: {item.symbol}")
+    return found
+
+
+@app.delete("/api/holdings/{symbol}")
+def holdings_remove(symbol: str) -> dict[str, Any]:
+    holdings.remove_position(symbol)
+    return {"removed": symbol.upper()}
+
+
+@app.post("/api/holdings/settings")
+def holdings_settings(item: HoldingsSettingsIn) -> dict[str, Any]:
+    holdings.save_settings(cash=item.cash, profile=item.profile)
+    return holdings.settings()
 
 
 # --- static dashboard -----------------------------------------------------

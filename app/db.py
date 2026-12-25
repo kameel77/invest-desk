@@ -129,6 +129,46 @@ CREATE TABLE IF NOT EXISTS equity (
     cash   REAL, equity REAL, day_pnl REAL
 );
 
+-- Monthly target weights of the ETF paper books. Append-only.
+CREATE TABLE IF NOT EXISTS etf_paper (
+    book        TEXT NOT NULL,      -- model | control
+    signal_date TEXT NOT NULL,
+    decided_at  REAL NOT NULL,      -- epoch seconds; fills come after this moment
+    weights     TEXT NOT NULL,      -- JSON {symbol: weight}
+    meta        TEXT NOT NULL,      -- JSON: forecast volatilities, exposure
+    PRIMARY KEY (book, signal_date)
+);
+
+-- Monthly target weights of the GPW ranking paper books. Append-only.
+CREATE TABLE IF NOT EXISTS gpw_paper (
+    book        TEXT NOT NULL,      -- ranking | universe
+    signal_date TEXT NOT NULL,
+    decided_at  REAL NOT NULL,      -- epoch seconds; fills come after this moment
+    weights     TEXT NOT NULL,      -- JSON {company id: weight}
+    meta        TEXT NOT NULL,      -- JSON: company names
+    PRIMARY KEY (book, signal_date)
+);
+
+-- The owner's real holdings, entered by hand. Never traded by the app.
+CREATE TABLE IF NOT EXISTS holdings (
+    symbol   TEXT PRIMARY KEY,
+    name     TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    qty      REAL NOT NULL
+);
+
+-- Real money run by the GPW strategy: deposits and executed trades, entered by the owner.
+CREATE TABLE IF NOT EXISTS strategy_ledger (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    day     TEXT NOT NULL,
+    company TEXT,               -- NULL for a deposit or a withdrawal
+    name    TEXT,
+    qty     REAL NOT NULL DEFAULT 0,
+    price   REAL NOT NULL DEFAULT 0,
+    fee     REAL NOT NULL DEFAULT 0,
+    cash    REAL NOT NULL       -- effect on cash
+);
+
 CREATE TABLE IF NOT EXISTS watchlist (
     symbol  TEXT PRIMARY KEY,
     added_ts INTEGER NOT NULL,

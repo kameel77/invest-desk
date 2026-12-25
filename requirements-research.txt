@@ -1,0 +1,10 @@
+# Research-only dependencies (ML phase 1+). The server does not need them.
+#   pip install -r requirements.txt -r requirements-research.txt
+lightgbm>=4.3
+pyarrow>=16
+scikit-learn>=1.4
+# Ships small public samples (S&P 500, NASDAQ, WTI) for offline smoke runs.
+arch>=7.0
+pytickersymbols>=1.17
+# Reads the XLS files of the GPW archive
+python-calamine>=0.3

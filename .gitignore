@@ -10,7 +10,7 @@ __pycache__/
 # --- dane rynkowe i konto (lokalne, nie w repo) ---
 # SQLite z historią transz i dziennikiem decyzji. Kopie i archiwa
 # resetu też zostają lokalnie — data/ bywa 50+ MB.
-data/
+/data/
 *.db
 *.db-shm
 *.db-wal

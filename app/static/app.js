@@ -321,6 +321,59 @@ async function loadPositions() {
   ], orders);
 }
 
+async function loadEtfPaper() {
+  const d = await api("/api/etf-paper");
+  $("#etfPaperHint").textContent = d.started
+    ? `osobny rachunek w USD, notowania do ${d.last_candle}`
+    : "jeszcze nie wystartował: python -m tools.run_etf_paper";
+  const names = { model: "Model ryzyka", control: "Kontrolny (60 dni)" };
+  const share = (w) => `${fmt(w * 100, 0)}%`;
+  const weights = (w) => Object.entries(w).filter(([, v]) => v > 0).map(([s, v]) => `${s} ${share(v)}`).join(", ") || "gotówka";
+  table($("#etfPaperTable"), [
+    { label: "Rachunek", render: (b) => `<b>${names[b.name]}</b>` },
+    { label: "Equity", num: true, render: (b) => `${fmt(b.equity)} USD` },
+    { label: "Zwrot", num: true, render: (b) => `<span class="${sign(b.return_pct)}">${pct(b.return_pct)}</span>` },
+    { label: "Maks. obsunięcie", num: true, render: (b) => `${fmt(b.max_drawdown_pct)}%` },
+    { label: "Prognoza zmienności", num: true, render: (b) => (b.last_decision.meta.portfolio_vol === undefined ? "—" : `${fmt(b.last_decision.meta.portfolio_vol * 100, 1)}%`) },
+    { label: "Cel", render: (b) => `${weights(b.last_decision.weights)} <span class="muted">z ${b.last_decision.signal_date}${b.pending ? ", czeka na otwarcie sesji" : ""}</span>` },
+  ], Object.entries(d.books).map(([name, b]) => ({ name, ...b })));
+}
+
+async function loadDaily() {
+  const d = await api("/api/daily");
+  const failed = d.steps.filter((s) => !s.ok).map((s) => `${s.name} (${s.message})`).join("; ");
+  const last = d.last_run ? new Date(d.last_run).toLocaleString("pl-PL") : "";
+  const text = {
+    never: "Zadanie dzienne nie jest uruchomione, więc rachunki papierowe nie podejmą decyzji. Zainstaluj: ./install_service.sh",
+    late: `Zadanie dzienne nie działa. Ostatnie uruchomienie: ${last}. Napraw: ./install_service.sh`,
+    failed: `Zadanie dzienne, ${last}: nie udało się: ${failed}`,
+  }[d.status];
+  const banner = $("#dailyBanner");
+  banner.hidden = !text;
+  banner.textContent = text || "";
+  $("#dailyHint").textContent = d.status === "ok" ? `Zadanie dzienne i kopia bazy: ${last}, bez błędów` : "";
+}
+
+async function loadGpwPaper() {
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const d = await api("/api/gpw-paper");
+  $("#gpwPaperHint").textContent = d.started
+    ? `osobny rachunek w PLN, notowania do ${d.last_session}`
+    : "czeka na pierwszą decyzję na początku miesiąca: python -m tools.run_gpw_paper";
+  const names = { ranking: "Ranking (po kosztach)", strategy: "Strategia z hamulcem ryzyka (po kosztach)", universe: "Całe uniwersum (bez kosztów)" };
+  const picks = (b) => (b.name === "universe" ? `${Object.keys(b.last_decision.names).length} spółek po równo`
+    : b.name === "strategy" ? `te same spółki co ranking, w akcjach ${fmt(b.last_decision.brake.share * 100, 0)}%`
+    : Object.values(b.last_decision.names).map(esc).join(", "));
+  table($("#gpwPaperTable"), [
+    { label: "Rachunek", render: (b) => `<b>${names[b.name]}</b>` },
+    { label: "Equity", num: true, render: (b) => `${fmt(b.equity)} PLN` },
+    { label: "Zwrot", num: true, render: (b) => `<span class="${sign(b.return_pct)}">${pct(b.return_pct)}</span>` },
+    { label: "WIG w tym czasie", num: true, render: (b) => pct(b.wig_return_pct) },
+    { label: "Maks. obsunięcie", num: true, render: (b) => `${fmt(b.max_drawdown_pct)}%` },
+    { label: "Skład", render: (b) => `${picks(b)} <span class="muted">z ${b.last_decision.signal_date}${b.pending ? ", czeka na zamknięcie sesji" : ""}</span>` },
+  ], Object.entries(d.books).map(([name, b]) => ({ name, ...b })));
+}
+
 window.closePos = async (sym) => {
   if (!confirm(`Zamknij pozycję ${sym}?`)) return;
   const r = await api("/api/orders", { method: "POST", body: JSON.stringify({ symbol: sym, side: "SELL" }) });
@@ -696,6 +749,8 @@ function switchView(name) {
   if (name === "decisions") loadDecisions();
   if (name === "scanner") loadAnalysis();
   if (name === "signals") loadSignals();
+  if (name === "strategy") loadStrategy().catch((e) => toast(`Strategia: ${e.message}`, true));
+  if (name === "holdings") loadHoldings().catch((e) => toast(`Portfel: ${e.message}`, true));
 }
 
 $$(".tab").forEach((t) => (t.onclick = () => switchView(t.dataset.view)));
@@ -770,7 +825,7 @@ $("#btnAddSymbol").onclick = async () => {
 };
 
 async function refreshAll() {
-  await Promise.allSettled([loadAccount(), loadEquity(), loadSignals(), loadPositions(), loadMarket(), loadAnalytics(), loadAnalysis()]);
+  await Promise.allSettled([loadAccount(), loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadGpwPaper(), loadDaily(), loadMarket(), loadAnalytics(), loadAnalysis()]);
 }
 
 (async function init() {
@@ -783,8 +838,9 @@ async function refreshAll() {
       $$("#colorSeg .seg-btn").forEach((x) => x.classList.toggle("active", x.dataset.color === saved));
     } catch (e) { /* localStorage unavailable */ }
     await loadAccount();
-    await Promise.allSettled([loadEquity(), loadSignals(), loadPositions(), loadMarket(), loadAnalytics(), loadAnalysis()]);
+    await Promise.allSettled([loadEquity(), loadSignals(), loadPositions(), loadEtfPaper(), loadGpwPaper(), loadDaily(), loadMarket(), loadAnalytics(), loadAnalysis()]);
   } catch (e) { toast("Błąd startu: " + e.message, true); }
   setInterval(() => { loadAccount().catch(() => {}); }, 30000);
+  setInterval(() => { loadDaily().catch(() => {}); }, 600000);
   setInterval(() => { if ($("#view-market").classList.contains("active")) loadMarket().catch(() => {}); }, 60000);
 })();

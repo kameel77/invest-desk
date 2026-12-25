@@ -16,6 +16,8 @@ skalowanym pod małe tickety.
 | **Wskaźniki** | SMA20/50/200, EMA12/26, RSI14, ATR14, Bollinger, ROC 20/60, ADV, vol. ratio |
 | **Silnik sygnałów** | trend + momentum + rewersja, scoring -100…+100, bramki płynności |
 | **Paper trading** | zlecenia z prowizją GPW (0,35% + minimum), slippage, stop-loss i take-profit na ATR |
+| **Strategia GPW** | co miesiąc konkretne zlecenia dla Twojej kwoty (spółki, sztuki, udział gotówki), dziennik wykonanych transakcji, wynik na tle WIG i warunki przerwania, które same wyłączają zakupy; zlecenia składasz sam. W teście 2000–2026 lepsza od WIG, ale w ostatnich 3 latach słabsza: sekcja 18 planu |
+| **Mój portfel** | prawdziwe pozycje wpisane ręcznie: prognoza wahań wobec profilu ryzyka, udział pozycji w ryzyku, zależność od walut i surowców; bez zleceń |
 | **Sizing** | risk-per-trade 0,5% kapitału, cap 15% na pozycję, min. ticket 50 zł |
 | **Dashboard** | equity curve, przegląd rynku, statystyki sygnałów, pozycje, zlecenia, ranking analizy |
 | **Wykres** | modal pełnoekranowy, świece + wolumen, crosshair OHLCV, zakres 3M–2R, 3 zakładki (Wykres / Analiza / Dane spółki) |
@@ -459,20 +461,47 @@ GET  /api/positions            pozycje + equity
 GET  /api/orders               zlecenia
 POST /api/orders               {"symbol":"CDR.WA","side":"BUY"} (qty opcjonalne)
 GET  /api/equity               krzywa kapitału
+GET  /api/strategy             decyzja na ten miesiąc, zlecenia, rachunek i dziennik
+POST /api/strategy/deposit     {"amount":10000} wpłata, z minusem wypłata
+POST /api/strategy/trade       {"company":"PLKGHM000017","qty":10,"price":150,"fee":5} wykonana transakcja
+DELETE /api/strategy/entry/{id}  usuń wpis
+GET  /api/holdings             prawdziwy portfel i jego ryzyko
+POST /api/holdings             {"symbol":"KGH","qty":10} dodaj lub zmień pozycję
+DELETE /api/holdings/{symbol}  usuń pozycję
+POST /api/holdings/settings    {"cash":1000,"profile":"balanced"} (cautious, balanced, dynamic)
+GET  /api/etf-paper            paper trading koszyka ETF: model ryzyka i rachunek kontrolny
 ```
+
+## Praca bez nadzoru (macOS)
+
+```bash
+./install_service.sh      # serwer i zadanie dzienne jako usługi; można uruchamiać ponownie
+```
+
+Zadanie dzienne w dni robocze po 18:30 robi kolejno: kopię bazy, rachunek ETF,
+ranking GPW i test sygnałów.
+
+- **Nadrabia zaległości.** Budzi się co 30 minut i sprawdza, czy coś zostało do
+  zrobienia, więc wyłączony komputer nie szkodzi. Nieudany krok ponawia do 8 razy.
+- **Powiadamia** o nowej decyzji, o kroku, który nie udał się 3 razy z rzędu, i o
+  miesiącu, w którym ranking GPW nie podjął decyzji.
+- **Pulpit ostrzega** czerwonym paskiem, gdy zadanie przestało działać (`GET /api/daily`).
+- **Kopie bazy** są w `data/backups`: 14 ostatnich i po jednej z 12 miesięcy. Kopia na
+  tym samym dysku nie chroni przed jego awarią, dlatego warto wskazać inny:
+  `TD_BACKUP_DIR=/Volumes/Dysk/kopie ./install_service.sh`.
+
+```bash
+./run_daily.sh                                              # całe zadanie od razu
+.venv/bin/python -m tools.backup --list                     # dostępne kopie
+.venv/bin/python -m tools.backup --restore trading-2026-12-24.db.gz   # przy zatrzymanym serwerze
+tail -50 logs/daily.log                                     # co się działo
+```
+
+Wcześniejszy wpis `run_daily.sh` w crontabie trzeba usunąć, bo robiłby to samo drugi raz.
 
 ## Testy sygnałów
 
-Sweep parametrów działa automatycznie:
-
-```bash
-./run_daily.sh      # odświeża dane, przepuszcza grid, zapisuje raport
-```
-
-```bash
-# crontab — sesje GPW i US to tydzień, 30 min po zamknięciu
-30 18 * * 1-5 ~/Documents/Coding/github/trading-desk/run_daily.sh
-```
+Sweep parametrów jest częścią zadania dziennego (patrz niżej).
 
 Wynik ląduje w `reports/latest.md`, `reports/latest.json` oraz w tabeli
 `backtest_runs` (pełna historia do porównania dzień do dnia). Grid obejmuje
@@ -529,6 +558,13 @@ app/
   fundamentals.py quoteSummary (cookie+crumb): profil, wycena, bilans, analitycy
   signals.py     wskaźniki, scoring, sizing
   execution.py   paper trading: prowizje, slippage, stop-y, equity
+  etf_paper.py   osobny rachunek papierowy koszyka ETF (M1), decyzja raz w miesiącu
+  gpw_paper.py   osobny rachunek papierowy rankingu GPW, decyzja raz w miesiącu
+  gpw_strategy.py zlecenia strategii GPW dla prawdziwej kwoty, dziennik, wynik wobec WIG
+  holdings.py    prawdziwy portfel właściciela: wartość, ryzyko, zależności (bez zleceń)
+  portfolio_risk.py prognoza zmienności portfela i podział ryzyka na pozycje
+  backup.py      spójna kopia i przywracanie bazy
+  daily.py       stan zadania dziennego dla pulpitu
   scanner.py     pełen przebieg: dane → analiza → sygnały → wykonanie → snapshot
   backtest.py    symulacja bez look-ahead + sweep parametrów
   context.py     reżim indeksu, momentum relatywne, VIX (bramka wejścia)
@@ -536,7 +572,8 @@ app/
   analytics.py   statystyki przekrojowe dla pulpitu i widoku sygnałów
   main.py        FastAPI + cykl skanowania w tle
   static/        dashboard (vanilla JS, bez build stepu): app, fundamentals,
-                 analytics, backtest
+                 analytics, strategy, holdings, backtest
+research/        badania ML: dane, model ryzyka, walidacja (używają ich tools/run_etf_paper i tools/run_gpw_paper)
 tools/           diagnostyka i zadania automatyczne (patrz niżej)
 reports/         raporty dziennych testów (latest.md, latest.json)
 data/trading.db  baza (tworzona automatycznie)
@@ -553,6 +590,26 @@ data/trading.db  baza (tworzona automatycznie)
 .venv/bin/python -m tools.daily_backtest        # dzienny sweep parametrów
 .venv/bin/python -m tools.test_context_exit     # test filtra kontekstu
 .venv/bin/python -m tools.probe_modules CDR.WA  # jakie pola Yahoo faktycznie zwraca
+```
+
+Badania ML (katalog `research/`, plan w `docs/plans/2026-12-23-ml-forecasting-model.md`)
+wymagają dodatkowych pakietów: `pip install -r requirements-research.txt`.
+
+```bash
+.venv/bin/python -m tools.verify_stooq data/stooq/*.zip  # kontrola pobranych archiwów Stooq
+.venv/bin/python -m tools.research_fetch                 # dane makro: FRED, Fed, NBP
+.venv/bin/python -m tools.run_risk_model --refresh       # model ryzyka na koszyku ETF
+.venv/bin/python -m tools.run_etf_paper                  # paper trading koszyka ETF z modelem ryzyka (też w run_daily.sh)
+.venv/bin/python -m tools.run_gpw_paper                  # paper trading rankingu GPW (też w run_daily.sh)
+.venv/bin/python -m tools.run_rank_test data/stooq/d_us_txt.zip  # test rankingu spółek US
+.venv/bin/python -m tools.run_rank_test data/stooq/d_pl_txt.zip --market gpw  # małe i średnie spółki GPW
+.venv/bin/python -m tools.run_strategy_test              # test strategii GPW: ranking z hamulcem ryzyka
+.venv/bin/python -m tools.run_europe_test                # duże spółki europejskie, trend i rentowność (wynik: odpada)
+.venv/bin/python -m tools.run_holdings_check             # sprawdzian prognozy ryzyka portfela na spółkach GPW
+.venv/bin/python -m tools.run_factor_test                # klasyczny ranking na danych CRSP (wynik: odpada)
+.venv/bin/python -m tools.run_macro_test                 # wpływ ropy, walut, stóp i VIX na ceny (przewidywanie: odpada)
+.venv/bin/python -m tools.run_gpw_macro data/stooq/d_pl_txt.zip data/stooq/d_world_txt.zip   # to samo dla spółek i branż z GPW
+.venv/bin/python -m tools.fetch_gpw_archive              # pełna historia GPW ze spółkami wycofanymi (kilka godzin, można wznawiać)
 ```
 
 ## Dobre praktyki przy rozbudowie

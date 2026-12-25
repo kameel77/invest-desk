@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import datetime
 import math
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -158,8 +158,13 @@ def simulate_m1(
     risk_free_rate: float = 0.02,
     start_date: Optional[datetime.date] = None,
     end_date: Optional[datetime.date] = None,
+    weight_fn: Optional[Callable[[datetime.date, list[str]], Mapping[str, float]]] = None,
 ) -> dict[str, Any]:
-    """Run full monthly rebalancing simulation of M1 Time Series Momentum."""
+    """Run full monthly rebalancing simulation of M1 Time Series Momentum.
+
+    ``weight_fn(signal_date, symbols_in_trend)`` returns target weights and
+    replaces the default sizing by trailing ``vol_window_days`` volatility.
+    """
     universe = [s.upper() for s in symbols if s.upper() in frames]
     if not universe:
         raise ValueError("No valid symbol frames provided for M1 simulation.")
@@ -240,8 +245,11 @@ def simulate_m1(
             ]
             
             # Calculate volatilities as of prev_eom
-            vols = {s: compute_realized_volatility(frames[s], prev_eom, window_days=vol_window_days) for s in active_symbols}
-            target_weights = calculate_inverse_vol_weights(active_symbols, vols, max_weight=max_asset_weight)
+            if weight_fn is not None:
+                target_weights = dict(weight_fn(prev_eom, active_symbols)) if active_symbols else {}
+            else:
+                vols = {s: compute_realized_volatility(frames[s], prev_eom, window_days=vol_window_days) for s in active_symbols}
+                target_weights = calculate_inverse_vol_weights(active_symbols, vols, max_weight=max_asset_weight)
             
             # Portfolio value before rebalance using Open prices
             portfolio_val_pre = cash

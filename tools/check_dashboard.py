@@ -12,7 +12,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 html = (ROOT / "app" / "static" / "index.html").read_text()
 js = "\n".join((ROOT / "app" / "static" / f).read_text()
-        for f in ("app.js", "fundamentals.js", "analytics.js", "backtest.js"))
+        for f in ("app.js", "fundamentals.js", "analytics.js", "backtest.js", "holdings.js", "strategy.js"))
 
 ids_html = set(re.findall(r'id="([^"]+)"', html))
 ids_js = set(re.findall(r'\$\("#([A-Za-z][\w-]*)"\)', js))
