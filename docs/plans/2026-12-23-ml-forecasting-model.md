@@ -676,3 +676,15 @@ Liczby różnią się od tabeli wyżej, bo to jeden ciągły przebieg od 2000 ro
 4. Przegrana z WIG w pojedynczym roku nie jest powodem do przerwania: w teście zdarzyła się w 10 z 27 lat.
 5. **Podatek:** obrót 5–8 razy rocznie oznacza coroczne rozliczenie zysków. Podatek 19% obniża 17,0% do ok. 14,1% rocznie, więc właściwe miejsce to IKE, IKZE lub OKI.
 6. Automatyczne wysyłanie zleceń przez API brokera to osobna decyzja właściciela, najwcześniej po przeglądzie.
+
+---
+
+## 19. Inny płynny rynek: duże spółki europejskie przez ETF-y (2026-12-25)
+
+### 19.1. Zasady zapisane przed obejrzeniem jakichkolwiek zwrotów
+
+Powód: na GPW nie ma już nietkniętych danych. Rentowność była jedyną obiecującą cechą w teście US (12.3) i zapisaną tam hipotezą do sprawdzenia; trend obronił się na GPW (18.2). Pełny opis w `research/europe_study.py`.
+
+- Pół na pół: duże spółki europejskie z mocnym trendem i duże z wysoką rentownością. Odniesienie: cały rynek europejski.
+- Trzy etapy, każdy po zaliczeniu poprzedniego: historia bez ostatnich 3 lat, skarbiec, a na końcu **prawdziwe ETF-y** (CEMR.DE i CEMQ.DE wobec EUNK.DE).
+- Jedna próba, bez wariantów i innych regionów. Porażka na dowolnym etapie zamyka pomysł.
