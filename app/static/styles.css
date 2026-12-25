@@ -55,6 +55,16 @@ h1, h2, h3, p { margin: 0; }
 .tab.active { background: var(--raised); color: var(--fg); }
 .tab.active svg { color: var(--accent); }
 
+/* --- login --------------------------------------------------------------- */
+body.login { display: grid; grid-template-columns: minmax(0, 400px); place-content: center; padding: 16px; }
+.login main { margin: 0; padding: 28px; }
+.login .brand { padding: 0 0 22px; }
+.login h1 { font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; margin-bottom: 16px; }
+.login form { display: grid; gap: 8px; }
+.login label { color: var(--muted); font-size: 14px; }
+.login input, .login .btn { height: 44px; font-size: 16px; }
+.login .btn { margin-top: 8px; }
+
 /* --- page ---------------------------------------------------------------- */
 main { width: 100%; max-width: 1480px; margin: 0 auto; padding: 28px 32px 72px; }
 .view { display: none; }
@@ -264,6 +274,7 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); line-heig
   body { display: block; }
   .side { position: sticky; z-index: 20; height: auto; padding: 12px 0 8px; border-right: 0; border-bottom: 1px solid var(--border); }
   .brand { padding: 0 16px 8px; }
+  #logoutForm { position: absolute; top: 6px; right: 8px; }
   .tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 12px; scrollbar-width: none; }
   .tab { width: auto; flex: none; margin: 0; white-space: nowrap; }
   .nav-group,   .nav-group { display: none; }

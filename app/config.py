@@ -17,6 +17,8 @@ BACKUP_DIR = Path(os.getenv("TD_BACKUP_DIR", DATA_DIR / "backups"))
 # --- Server ---------------------------------------------------------------
 HOST = os.getenv("TD_HOST", "127.0.0.1")
 PORT = int(os.getenv("TD_PORT", "8770"))
+# Required as soon as the app is opened from anywhere but the computer it runs on.
+PASSWORD = os.getenv("TD_PASSWORD", "")
 
 # --- Brokerage simulation -------------------------------------------------
 STARTING_CASH = float(os.getenv("TD_STARTING_CASH", "10000"))

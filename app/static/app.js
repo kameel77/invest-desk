@@ -149,6 +149,7 @@ function toast(msg, isErr = false) {
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (r.status === 401) { location.replace("/login"); return new Promise(() => {}); }   // session ended
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.detail || data.message || `HTTP ${r.status}`);
   return data;
@@ -868,9 +869,10 @@ async function refreshAll() {
 (async function init() {
   try {
     initChartHover();
-    if (!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) $$("[data-public]").forEach((p) => {
+    api("/api/health").then((h) => { $("#logoutForm").hidden = !h.login; }).catch(() => {});
+    if (location.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) $$("[data-public]").forEach((p) => {
       p.hidden = false;
-      p.textContent = "Ta kopia aplikacji działa pod adresem sieciowym, a aplikacja nie ma logowania. Kto zna adres, może zobaczyć i zmienić dane. Nie wpisuj tu prawdziwych kwot.";
+      p.textContent = "To połączenie nie jest szyfrowane. Hasło i dane może podejrzeć ktoś w tej samej sieci lub po drodze do serwera. Zanim wpiszesz prawdziwe kwoty, włącz HTTPS.";
     });
     const start = location.hash.slice(1);
     if ($$(".tab").some((t) => t.dataset.view === start)) switchView(start);
