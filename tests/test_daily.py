@@ -143,7 +143,7 @@ def test_reports_a_missed_month_once(job):
 
 def test_dashboard_sees_a_job_that_stopped(job):
     from app.main import daily_state
-    assert daily_state() == {"status": "never", "steps": []}
+    assert daily_state() == {"status": "never", "steps": [], "on_server": False, "running": False}
     run_daily.run(at("2026-12-28 19:00"), True)
     assert daily.status(at("2026-12-29 18:45"))["status"] == "ok"       # today's run may still be going
     assert daily.status(at("2026-12-29 22:00"))["status"] == "late"

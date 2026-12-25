@@ -411,6 +411,7 @@ export ALPACA_SECRET_KEY=...
 |---|---|---|
 | `TD_PORT` | `8770` | Port serwera |
 | `TD_PASSWORD` | — | Hasło, co najmniej 12 znaków. Wymagane przy wejściu z innego urządzenia; na własnym komputerze niepotrzebne |
+| `TD_DAILY` | `0` | `1` = serwer sam uruchamia zadanie dzienne. Na Macu robi to `install_service.sh` |
 | `TD_STARTING_CASH` | `10000` | Kapitał startowy (PLN / USD) |
 | `TD_COMMISSION_PCT` | `0.0035` | Prowizja % (GPW retail) |
 | `TD_COMMISSION_MIN` | `1.00` | Prowizja minimalna |
@@ -436,7 +437,14 @@ sieciowym tylko informację, że jest zamknięta.
   sama nie szyfruje, robi to serwer pośredniczący (np. Coolify po wpisaniu domeny z `https://`).
 - **Sesja trwa 30 dni.** „Wyloguj się” usuwa ją z danej przeglądarki. Zmiana hasła wylogowuje wszystkich.
 - **Zgadywanie hasła** jest ograniczone do 10 błędnych prób na minutę, liczonych łącznie dla wszystkich.
-- **Katalog danych musi być trwały** (`TD_DATA_DIR`): jest w nim baza i klucz sesji `session.key`.
+- **Katalog danych musi być trwały** (domyślnie `data/` w katalogu aplikacji, zmiana przez `TD_DATA_DIR`).
+  Jest w nim baza, notowania GPW, kopie i klucz sesji `session.key`.
+- **Zadanie dzienne** włącza `TD_DAILY=1`. Serwer sprawdza co 30 minut, czy jest coś do zrobienia, i sam nadrabia
+  zaległości po restarcie. Pierwsze uruchomienie pobiera notowania GPW od czerwca 2025, co trwa kilkanaście minut.
+  Zadanie zajmuje ok. 250 MB pamięci ponad sam serwer. Powiadomienia systemowe działają tylko na macOS, na serwerze
+  nową decyzję i błędy pokazuje pulpit.
+- **Kopie bazy** leżą na tym samym dysku co baza. Przed awarią dysku chroni dopiero kopia serwera.
+- **Mac i serwer mają osobne bazy.** Transakcje i portfel wpisuj w jednym miejscu.
 - `GET /api/health` odpowiada bez logowania samym `{"status":"ok"}`, więc nadaje się do kontroli działania.
 
 Własny skrypt loguje się tak samo jak przeglądarka:

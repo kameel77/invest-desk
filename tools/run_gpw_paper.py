@@ -9,7 +9,7 @@ wszystkie 150 spółek po równo, bez kosztów, i strategia: te same spółki z 
 ryzyka (research/strategy_study.py). Na jej podstawie zakładka „Strategia” podaje
 zlecenia dla prawdziwego portfela. Pierwsze uruchomienie pobiera
 notowania od czerwca 2025 i trwa kilkanaście minut.
-Wymaga: pip install -r requirements-research.txt
+Wymaga: pip install -r requirements.txt
 """
 from __future__ import annotations
 
