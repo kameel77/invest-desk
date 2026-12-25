@@ -3,289 +3,265 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Trading Desk</title>
-<link rel="stylesheet" href="/static/styles.css?v=20261225-3">
+<link rel="stylesheet" href="/static/styles.css?v=20261225-4">
 </head>
 <body>
-<header>
-  <div class="brand">
-    <span class="logo">◧</span>
-    <div>
-      <h1>Trading Desk</h1>
-      <p class="sub">GPW + US · sygnały i paper trading</p>
-    </div>
-  </div>
-  <div class="account-strip" id="accountStrip"></div>
-</header>
-
-<nav class="tabs">
-  <button class="tab active" data-view="dashboard">Pulpit</button>
-  <button class="tab" data-view="signals">Sygnały</button>
-  <button class="tab" data-view="positions">Pozycje</button>
-  <button class="tab" data-view="strategy">Strategia GPW</button>
-  <button class="tab" data-view="holdings">Mój portfel</button>
-  <button class="tab" data-view="decisions">Dziennik</button>
-  <button class="tab" data-view="market">Rynek</button>
-  <button class="tab" data-view="scanner">Skaner</button>
-  <button class="tab" data-view="backtest">Backtest</button>
-</nav>
-<div class="banner" id="dailyBanner" hidden></div>
+<aside class="side">
+  <p class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20V7"/></svg>Trading Desk</p>
+  <nav class="tabs" aria-label="Główne menu">
+    <button class="tab active" data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Pulpit</span></button>
+    <p class="nav-group">Moje pieniądze</p>
+    <button class="tab" data-view="strategy"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg><span>Strategia GPW</span></button>
+    <button class="tab" data-view="holdings"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg><span>Mój portfel</span></button>
+    <p class="nav-group">Symulacja</p>
+    <button class="tab" data-view="signals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Sygnały</span></button>
+    <button class="tab" data-view="positions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/></svg><span>Pozycje</span></button>
+    <button class="tab" data-view="decisions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6M9 16h4"/></svg><span>Dziennik</span></button>
+    <p class="nav-group">Rynek i testy</p>
+    <button class="tab" data-view="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v3M7 15v5M17 4v5M17 17v3"/><rect x="4.500" y="7" width="5" height="8" rx="1"/><rect x="14.500" y="9" width="5" height="8" rx="1"/></svg><span>Kursy</span></button>
+    <button class="tab" data-view="scanner"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.200 16.200L21 21"/></svg><span>Skaner</span></button>
+    <button class="tab" data-view="backtest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.700M3 4v5h5M12 8v4l3 2"/></svg><span>Testy strategii</span></button>
+  </nav>
+</aside>
 
 <main>
-  <!-- DASHBOARD -->
-  <section class="view active" id="view-dashboard">
-    <div class="card">
-      <h2>Przegląd rynku</h2>
+  <div class="banner" id="dailyBanner" hidden></div>
+
+  <div class="view active" id="view-dashboard">
+    <div class="page-head">
+      <div><h1>Pulpit</h1><p>Co jest do zrobienia i jak stoją rachunki.</p></div>
+    </div>
+    <div class="summary" id="homeSummary"></div>
+    <div class="grid">
+    <section class="card span2">
+      <div class="card-head"><h2>Konto symulacji</h2><button class="btn ghost sm" onclick="resetAccount()">Wyzeruj konto</button></div>
+      <div id="equityChart" class="chart"></div>
+      <div class="stat-row" id="accountStats"></div>
+    </section>
+    <section class="card">
+      <h2>Sygnały <span class="hint" id="sigWindowMeta"></span></h2>
+      <div class="stat-row" id="sigStats"></div>
+      <h3 class="mini-h">Rozkład ocen</h3>
+      <div id="scoreBuckets"></div>
+    </section>
+    <section class="card span3">
+      <h2>Rynek <span class="hint">instrumenty z Twojej listy, ocena od -100 do 100</span></h2>
       <div class="stat-row" id="mktStats"></div>
+    </section>
+    <section class="card">
+      <h2>Najwyżej ocenione</h2>
+      <table id="topTable"></table>
+    </section>
+    <section class="card">
+      <h2>Najniżej ocenione</h2>
+      <table id="bottomTable"></table>
+    </section>
+    <section class="card">
+      <h2>Ruchy sesji</h2>
+      <h3 class="mini-h first">Zyskujące</h3>
+      <table id="gainersTable"></table>
+      <h3 class="mini-h">Tracące</h3>
+      <table id="losersTable"></table>
+    </section>
+    <section class="card span2">
+      <h2>Ostatnie sygnały <span class="hint" id="topSignalsMeta"></span></h2>
+      <table id="topSignals"></table>
+    </section>
+    <section class="card">
+      <h2>Najczęściej sygnalizowane</h2>
+      <table id="symSignalsTable"></table>
+    </section>
     </div>
-    <div class="grid">
-      <div class="card span2">
-        <h2>Equity curve</h2>
-        <canvas id="equityChart" height="220"></canvas>
-        <p class="hint" id="equityHint">—</p>
-      </div>
-      <div class="card">
-        <div class="card-head"><h2>Portfel</h2>
-          <button class="btn ghost sm" onclick="resetAccount()">Reset</button>
-        </div>
-        <div class="stat-row" id="accountStats"></div>
-      </div>
-      <div class="card">
-        <h2>Statystyki sygnałów <span class="muted" id="sigWindowMeta"></span></h2>
-        <div class="stat-row" id="sigStats"></div>
-        <div id="scoreBuckets" style="margin-top:14px"></div>
-      </div>
-      <div class="card">
-        <h2>Najlepsze</h2>
-        <table id="topTable"></table>
-      </div>
-      <div class="card">
-        <h2>Najgorsze</h2>
-        <table id="bottomTable"></table>
-      </div>
-      <div class="card">
-        <h2>Ruchy sesji</h2>
-        <div class="split">
-          <div>
-            <h3 class="mini-h">Zyskujące</h3>
-            <table id="gainersTable"></table>
-          </div>
-          <div>
-            <h3 class="mini-h">Tracące</h3>
-            <table id="losersTable"></table>
-          </div>
-        </div>
-      </div>
-      <div class="card span2">
-        <h2>Ostatnie sygnały <span class="muted" id="topSignalsMeta"></span></h2>
-        <table id="topSignals"></table>
-      </div>
-      <div class="card">
-        <h2>Sygnały wg instrumentu</h2>
-        <table id="symSignalsTable"></table>
-      </div>
-    </div>
-  </section>
+  </div>
 
-  <!-- SIGNALS -->
-  <section class="view" id="view-signals">
-    <div class="card">
-      <h2>Podsumowanie</h2>
-      <div class="stat-row" id="sigStats2"></div>
-      <div class="split" style="margin-top:14px">
-        <div>
-          <h3 class="mini-h">Sygnały wg dnia</h3>
-          <div id="sigByDay" class="sparkbars"></div>
-        </div>
-        <div>
-          <h3 class="mini-h">Najczęstsze uzasadnienia</h3>
-          <table id="reasonsTable"></table>
-        </div>
-      </div>
+  <div class="view" id="view-strategy">
+    <div class="page-head">
+      <div><h1>Strategia GPW</h1><p>Raz w miesiącu do 20 małych i średnich spółek. Zlecenia składasz u swojego brokera.</p></div>
     </div>
-    <div class="card">
-      <div class="card-head">
-        <h2>Historia sygnałów</h2>
-        <div class="row">
-          <select id="sigSideFilter" class="mini-select">
-            <option value="">Wszystkie</option>
-            <option value="BUY">Tylko BUY</option>
-            <option value="SELL">Tylko SELL</option>
-          </select>
-          <button class="btn" id="btnScanNow">Uruchom skan</button>
-        </div>
-      </div>
-      <table id="signalsTable"></table>
-    </div>
-  </section>
-
-  <!-- POSITIONS -->
-  <section class="view" id="view-positions">
-    <div class="grid">
-      <div class="card span3">
-        <h2>Transze <span class="hint" id="lotsHint">wynik liczony osobno dla kazdego wejscia</span></h2>
-        <table id="lotsTable"></table>
-      </div>
-      <div class="card span3">
-        <h2>Otwarte pozycje</h2>
-        <table id="positionsTable"></table>
-      </div>
-      <div class="card span3">
-        <h2>Zlecenia</h2>
-        <table id="ordersTable"></table>
-      </div>
-      <div class="card span3">
-        <h2>Koszyk ETF, paper trading <span class="hint" id="etfPaperHint"></span></h2>
-        <table id="etfPaperTable"></table>
-        <h2>Ranking spółek GPW, paper trading <span class="hint" id="gpwPaperHint"></span></h2>
-        <table id="gpwPaperTable"></table>
-        <p class="hint" id="dailyHint"></p>
-      </div>
-    </div>
-  </section>
-
-  <!-- STRATEGY -->
-  <section class="view" id="view-strategy">
-    <div class="card">
-      <h2>Co mówi test <span class="hint">zysk rocznie po kosztach, przed podatkiem; w nawiasie najgłębszy spadek</span></h2>
-      <table id="strategyEvidence"></table>
-      <p class="verdict" id="strategyVerdict"></p>
-    </div>
-    <div class="card">
+    <p class="callout" id="strategyVerdict"></p>
+    <p class="callout warn" data-public hidden></p>
+    <section class="card">
       <h2>Decyzja na ten miesiąc <span class="hint" id="strategyHint"></span></h2>
       <div class="stat-row" id="strategyStats"></div>
       <ul class="notes" id="strategyNotes"></ul>
-    </div>
-    <div class="card">
-      <h2>Kiedy przerwać <span class="hint">warunki zapisane przed startem, liczone po każdej sesji; przekroczenie wyłącza zakupy</span></h2>
-      <table id="strategyGuard"></table>
-    </div>
-    <div class="card">
-      <h2>Zlecenia do złożenia u brokera <span class="hint">z limitem blisko ostatniego kursu; po wykonaniu popraw cenę i liczbę, potem kliknij Wykonane</span></h2>
+    </section>
+    <section class="card">
+      <h2>Zlecenia do złożenia <span class="hint">z limitem blisko ostatniego kursu; po wykonaniu popraw cenę i liczbę, potem kliknij Wykonane</span></h2>
       <table id="strategyOrders"></table>
-    </div>
-    <div class="card">
-      <h2>Mój rachunek strategii <span class="hint">prawdziwe pieniądze, zapisane tylko na tym komputerze</span></h2>
+    </section>
+    <section class="card">
+      <h2>Mój rachunek strategii</h2>
       <div class="stat-row" id="strategyAccount"></div>
       <form class="form-row" id="strategyDeposit">
-        <input id="strategyAmount" type="text" inputmode="decimal" placeholder="wpłata, np. 10 000" title="Kwota w PLN, z minusem wypłata" autocomplete="off" required>
-        <input id="strategyDay" type="date" title="Data, domyślnie dziś">
+        <label>Wpłata w PLN <input id="strategyAmount" type="text" inputmode="decimal" placeholder="np. 10 000" title="Z minusem wypłata" autocomplete="off" required></label>
+        <label>Data <input id="strategyDay" type="date" title="Domyślnie dziś"></label>
         <button class="btn" type="submit">Zapisz wpłatę</button>
       </form>
       <table id="strategyPositions"></table>
+    </section>
+    <div class="grid two">
+    <section class="card">
+      <h2>Kiedy przerwać <span class="hint">przekroczenie wyłącza zakupy</span></h2>
+      <div id="strategyGuard" class="guards"></div>
+    </section>
+    <section class="card">
+      <h2>Co pokazał test <span class="hint">zysk rocznie po kosztach, przed podatkiem</span></h2>
+      <div id="strategyEvidence" class="evidence"></div>
+    </section>
     </div>
-    <div class="card">
-      <h2>Dziennik <span class="hint">pomyłkę usuń i wpisz jeszcze raz</span></h2>
+    <section class="card">
+      <h2>Dziennik transakcji <span class="hint">pomyłkę usuń i wpisz jeszcze raz</span></h2>
       <table id="strategyLedger"></table>
-    </div>
-  </section>
+    </section>
+  </div>
 
-  <!-- HOLDINGS -->
-  <section class="view" id="view-holdings">
-    <div class="card">
-      <h2>Mój portfel <span class="hint">prawdziwe pozycje, zapisane tylko na tym komputerze; aplikacja niczego nie kupuje ani nie sprzedaje</span></h2>
-      <form class="form-row" id="holdingForm">
-        <input id="holdingSymbol" placeholder="ticker lub nazwa, np. KGH" autocomplete="off" required>
-        <input id="holdingQty" type="text" inputmode="decimal" placeholder="liczba sztuk" autocomplete="off" required>
-        <button class="btn" type="submit">Zapisz pozycję</button>
-      </form>
-      <form class="form-row" id="holdingSettings">
-        <label>Gotówka (PLN) <input id="holdingCash" type="text" inputmode="decimal" autocomplete="off"></label>
-        <label>Profil ryzyka <select id="holdingProfile" class="mini-select"></select></label>
-        <button class="btn ghost" type="submit">Zapisz</button>
-      </form>
+  <div class="view" id="view-holdings">
+    <div class="page-head">
+      <div><h1>Mój portfel</h1><p>Prawdziwe pozycje i ich ryzyko. Aplikacja niczego nie kupuje ani nie sprzedaje.</p></div>
     </div>
-    <div class="card">
+    <p class="callout warn" data-public hidden></p>
+    <section class="card">
       <h2>Ryzyko</h2>
       <div class="stat-row" id="holdingStats"></div>
       <ul class="notes" id="holdingNotes"></ul>
-    </div>
-    <div class="card">
+    </section>
+    <section class="card">
       <h2>Pozycje</h2>
       <table id="holdingTable"></table>
-    </div>
-    <div class="card">
-      <h2>Od czego zależy portfel <span class="hint">historyczna zależność ponad ruch całego rynku, do 3 lat wstecz; to nie jest prognoza</span></h2>
+      <form class="form-row" id="holdingForm">
+        <label>Spółka lub ETF <input id="holdingSymbol" type="text" placeholder="ticker lub nazwa, np. KGH" autocomplete="off" required></label>
+        <label>Liczba sztuk <input id="holdingQty" type="text" inputmode="decimal" placeholder="np. 10" autocomplete="off" required></label>
+        <button class="btn" type="submit">Zapisz pozycję</button>
+      </form>
+    </section>
+    <div class="grid two">
+    <section class="card">
+      <h2>Od czego zależy portfel <span class="hint">dawna zależność ponad ruch rynku, to nie jest prognoza</span></h2>
       <table id="holdingDrivers"></table>
+    </section>
+    <section class="card">
+      <h2>Ustawienia</h2>
+      <form class="form-row" id="holdingSettings">
+        <label>Gotówka w PLN <input id="holdingCash" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label>Profil ryzyka <select id="holdingProfile"></select></label>
+        <button class="btn ghost" type="submit">Zapisz ustawienia</button>
+      </form>
+    </section>
     </div>
-  </section>
+  </div>
 
-  <!-- DECISIONS -->
-  <section class="view" id="view-decisions">
-    <div class="grid">
-      <div class="card span3">
-        <h2>Dziennik decyzji <span class="hint" id="decisionsHint"></span></h2>
-        <table id="decisionsTable"></table>
-      </div>
+  <div class="view" id="view-signals">
+    <div class="page-head">
+      <div><h1>Sygnały</h1><p>Wskazania skanera dla konta symulacji.</p></div>
+      <div class="row"><button class="btn" id="btnScanNow">Uruchom skan</button></div>
     </div>
-  </section>
+    <section class="card">
+      <h2>Ostatnie 30 dni</h2>
+      <div class="stat-row" id="sigStats2"></div>
+    </section>
+    <div class="grid two">
+    <section class="card">
+      <h2>Sygnały dzień po dniu</h2>
+      <div id="sigByDay" class="sparkbars"></div>
+    </section>
+    <section class="card">
+      <h2>Najczęstsze powody</h2>
+      <table id="reasonsTable"></table>
+    </section>
+    </div>
+    <section class="card">
+      <div class="card-head"><h2>Historia</h2><select id="sigSideFilter" aria-label="Kierunek sygnału">
+            <option value="">Wszystkie</option>
+            <option value="BUY">Tylko kupno</option>
+            <option value="SELL">Tylko sprzedaż</option>
+          </select></div>
+      <table id="signalsTable"></table>
+    </section>
+  </div>
 
-  <!-- MARKET -->
-  <section class="view" id="view-market">
-    <div class="card">
-      <div class="card-head">
-        <h2>Watchlist</h2>
-        <div class="row">
-          <input id="newSymbol" placeholder="np. CDR.WA" autocomplete="off">
-          <button class="btn" id="btnAddSymbol">Dodaj</button>
-          <button class="btn ghost" id="btnRefreshQuotes">Odśwież kursy</button>
-        </div>
-      </div>
+  <div class="view" id="view-positions">
+    <div class="page-head">
+      <div><h1>Pozycje</h1><p>Rachunki symulacji. Żadne z tych pieniędzy nie są prawdziwe.</p></div>
+    </div>
+    <section class="card">
+      <h2>Otwarte pozycje</h2>
+      <table id="positionsTable"></table>
+    </section>
+    <section class="card">
+      <h2>Transze <span class="hint" id="lotsHint">wynik liczony osobno dla każdego wejścia</span></h2>
+      <table id="lotsTable"></table>
+    </section>
+    <section class="card">
+      <h2>Ranking spółek GPW <span class="hint" id="gpwPaperHint"></span></h2>
+      <table id="gpwPaperTable"></table>
+    </section>
+    <section class="card">
+      <h2>Koszyk ETF <span class="hint" id="etfPaperHint"></span></h2>
+      <table id="etfPaperTable"></table>
+      <p class="hint" id="dailyHint"></p>
+    </section>
+    <section class="card">
+      <h2>Zlecenia</h2>
+      <table id="ordersTable"></table>
+    </section>
+  </div>
+
+  <div class="view" id="view-decisions">
+    <div class="page-head">
+      <div><h1>Dziennik</h1><p>Każda decyzja symulacji, także odrzucona. Wpisów nie da się zmienić ani usunąć.</p></div>
+    </div>
+    <section class="card">
+      <h2>Wpisy <span class="hint" id="decisionsHint"></span></h2>
+      <table id="decisionsTable"></table>
+    </section>
+  </div>
+
+  <div class="view" id="view-market">
+    <div class="page-head">
+      <div><h1>Kursy</h1><p>Instrumenty, które śledzi skaner. Kliknij wiersz, żeby otworzyć wykres.</p></div>
+      <div class="row"><button class="btn ghost" id="btnRefreshQuotes">Odśwież kursy</button></div>
+    </div>
+    <section class="card">
+      <div class="card-head"><h2>Lista obserwowanych</h2><div class="row"><input id="newSymbol" type="text" aria-label="Symbol do dodania" placeholder="np. CDR.WA" autocomplete="off"><button class="btn" id="btnAddSymbol">Dodaj</button></div></div>
       <table id="quotesTable"></table>
-    </div>
-  </section>
+    </section>
+  </div>
 
-  <!-- SCANNER -->
-  <section class="view" id="view-scanner">
-    <div class="card">
-      <div class="card-head">
-        <h2>Ranking analizy</h2>
-        <div class="row">
-          <label class="chk"><input type="checkbox" id="autoExecute"> Auto-wykonuj sygnały</label>
-          <button class="btn" id="btnRunFullScan">Pełny skan</button>
-        </div>
-      </div>
-      <div id="scanStatusBanner" style="margin-bottom:14px"></div>
+  <div class="view" id="view-scanner">
+    <div class="page-head">
+      <div><h1>Skaner</h1><p>Ocena każdego instrumentu z listy: trend, momentum i powrót do średniej.</p></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="autoExecute"> Wykonuj sygnały na koncie symulacji</label><button class="btn" id="btnRunFullScan">Pełny skan</button></div>
+    </div>
+    <div id="scanStatusBanner"></div>
+    <section class="card">
+      <h2>Wyniki</h2>
       <table id="analysisTable"></table>
-    </div>
-  </section>
+    </section>
+  </div>
 
-  <!-- BACKTEST -->
-  <section class="view" id="view-backtest">
-    <div class="card">
-      <div class="card-head">
-        <h2>Testy strategii</h2>
-        <div class="row">
-          <button class="btn" id="btnBacktest">Uruchom backtest</button>
-          <button class="btn ghost" id="btnSweep">Pełny sweep</button>
-          <button class="btn ghost" id="btnWalkforward">Walk-forward</button>
-        </div>
-      </div>
-      <p class="hint">Symulacja krok po kroku na zapisanych świecach. Wejścia po
-        otwarciu następnego dnia, te same prowizje i slippage co w paper tradingu.
-        <b>Bez look-ahead</b> — sygnał na barze <i>i</i> używa tylko barów 0..<i>i</i>.</p>
+  <div class="view" id="view-backtest">
+    <div class="page-head">
+      <div><h1>Testy strategii</h1><p>Symulacja sygnałów na zapisanych notowaniach, z prowizją i poślizgiem. Sygnał widzi tylko wcześniejsze dni.</p></div>
     </div>
-    <div class="card">
-      <h2>Walk-forward <span class="muted" id="wfMeta"></span></h2>
-      <p class="hint">Konfiguracja jest wybierana na danych treningowych, a oceniana
-        wyłącznie na późniejszych, niewidzianych słupkach. To jedyna metryka, która
-        mówi, czy strategia działa — sweep na tych samych danych nie dowodzi niczego.</p>
+    <section class="card">
+      <div class="card-head"><h2>Test poza próbką <span class="hint" id="wfMeta"></span></h2><button class="btn" id="btnWalkforward">Uruchom test</button></div>
+      <p class="lead">Ustawienia są wybierane na starszych danych, a oceniane na późniejszych. Tylko ten test mówi, czy strategia działa.</p>
       <div class="stat-row" id="wfStats"></div>
-      <div id="wfFolds" style="margin-top:14px"></div>
-    </div>
-    <div class="card">
-      <h2>Wynik portfela</h2>
+      <table id="wfFolds"></table>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Symulacja domyślnych ustawień</h2><button class="btn ghost" id="btnBacktest">Uruchom symulację</button></div>
       <div class="stat-row" id="btStats"></div>
-    </div>
-    <div class="card">
-      <h2>Wynik per instrument</h2>
       <table id="btSymbols"></table>
-    </div>
-    <div class="card">
-      <h2>Ranking konfiguracji <span class="muted" id="sweepMeta"></span></h2>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Porównanie ustawień <span class="hint" id="sweepMeta"></span></h2><button class="btn ghost" id="btnSweep">Porównaj ustawienia</button></div>
+      <p class="lead">Najlepszy wynik na tych samych danych nie jest dowodem, że ustawienie zadziała.</p>
       <table id="btSweep"></table>
-    </div>
-  </section>
+    </section>
+  </div>
 </main>
 
 <div id="toast"></div>
@@ -306,12 +282,11 @@
           <button data-range="200" class="seg-btn active">1R</button>
           <button data-range="500" class="seg-btn">2R</button>
         </div>
-        <div class="seg" id="colorSeg" title="Konwencja kolorów świec">
-          <button data-color="intl" class="seg-btn active" title="Zielony = wzrost, czerwony = spadek (TradingView, US)">Intl</button>
-          <button data-color="pl" class="seg-btn" title="Zielony = spadek, czerwony = wzrost (GPW, Europa)">PL</button>
+        <div class="seg" id="colorSeg">
+          <button data-color="intl" class="seg-btn active">Wzrost zielony</button>
+          <button data-color="pl" class="seg-btn">Wzrost czerwony</button>
         </div>
-        <button class="btn ghost" id="modalFundBtn">Dane spółki</button>
-        <button class="btn ghost" id="modalClose" data-close-modal>Zamknij ✕</button>
+        <button class="btn ghost" id="modalClose" data-close-modal>Zamknij</button>
       </div>
     </header>
 
@@ -325,21 +300,21 @@
       <section class="mtab-pane active" id="mpane-price">
         <div id="chartReadout" class="readout">
           <span class="rd-date" id="rdDate">—</span>
-          <span>O <b id="rdO">—</b></span>
-          <span>H <b id="rdH">—</b></span>
-          <span>L <b id="rdL">—</b></span>
-          <span>C <b id="rdC">—</b></span>
+          <span>Otwarcie <b id="rdO">—</b></span>
+          <span>Maks. <b id="rdH">—</b></span>
+          <span>Min. <b id="rdL">—</b></span>
+          <span>Zamknięcie <b id="rdC">—</b></span>
           <span class="rd-chg" id="rdChg">—</span>
-          <span class="muted">vs zamk. poprzedniego dnia <b id="rdChgPrev">—</b></span>
-          <span>Wol. <b id="rdV">—</b></span>
-          <span class="muted">zmiana sesyjna (C−O) <b id="rdChgPct">—</b></span>
+          <span class="muted">wobec poprzedniego dnia <b id="rdChgPrev">—</b></span>
+          <span>Wolumen <b id="rdV">—</b></span>
+          <span class="muted">w ciągu sesji <b id="rdChgPct">—</b></span>
         </div>
         <canvas id="priceChart" width="1600" height="560"></canvas>
-        <p class="hint">Najedź na wykres, aby zobaczyć wartości OHLC i wolumen w danym dniu. Esc zamyka.</p>
+        <p class="hint">Najedź na wykres, aby zobaczyć ceny i wolumen z danego dnia. Esc zamyka.</p>
       </section>
 
       <section class="mtab-pane" id="mpane-analysis">
-        <div id="analysisBody" class="muted">Ładowanie…</div>
+        <div id="analysisBody">Ładowanie…</div>
       </section>
 
       <section class="mtab-pane" id="mpane-fund">
@@ -351,11 +326,11 @@
 
 <!-- ?v= is bumped per deploy: the browser cached a stale app.js and kept
      rendering the previous candle colours after a fix. -->
-<script src="/static/app.js?v=20261225-3"></script>
-<script src="/static/fundamentals.js?v=20261225-3"></script>
-<script src="/static/analytics.js?v=20261225-3"></script>
-<script src="/static/strategy.js?v=20261225-3"></script>
-<script src="/static/holdings.js?v=20261225-3"></script>
-<script src="/static/backtest.js?v=20261225-3"></script>
+<script src="/static/app.js?v=20261225-4"></script>
+<script src="/static/fundamentals.js?v=20261225-4"></script>
+<script src="/static/analytics.js?v=20261225-4"></script>
+<script src="/static/strategy.js?v=20261225-4"></script>
+<script src="/static/holdings.js?v=20261225-4"></script>
+<script src="/static/backtest.js?v=20261225-4"></script>
 </body>
 </html>

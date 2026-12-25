@@ -4,15 +4,12 @@ const sNumber = (t) => Number(String(t).replace(/\s/g, "").replace(",", "."));
 const sPct = (v) => `${v > 0 ? "+" : ""}${fmt(v * 100, 0)}%`;
 const sStat = (lab, val, sub) => `<div class="stat"><div class="lab">${lab}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`;
 const sMoney = (v) => `<span class="${sign(v)}">${v > 0 ? "+" : ""}${fmt(v, 0)} PLN</span>`;
-const sEmpty = (el, text) => { $(el).innerHTML = `<tbody><tr><td class="muted">${text}</td></tr></tbody>`; };
+const sEmpty = (el, text) => { $(el).innerHTML = `<tbody><tr><td class="empty">${text}</td></tr></tbody>`; };
 
 function renderStrategy(d) {
-  table($("#strategyEvidence"), [
-    { label: "Okres", render: (p) => p.label },
-    { label: "Strategia", num: true, render: (p) => `<b>${sPct(p.strategy)}</b> (${sPct(p.strategy_mdd)})` },
-    { label: "Średnia małych i średnich spółek", num: true, render: (p) => sPct(p.segment) },
-    { label: "WIG", num: true, render: (p) => `${sPct(p.wig)} (${sPct(p.wig_mdd)})` },
-  ], d.evidence.periods);
+  const widest = Math.max(...d.evidence.periods.flatMap((p) => [p.strategy, p.segment, p.wig]));
+  const evidence = (name, value, fall, own) => `<div class="ev${own ? " own" : ""}"><span>${name}</span><i style="width:${Math.max(1, (value / widest) * 100)}%"></i><span><b>${sPct(value)}</b>${fall === null ? "" : ` spadek ${sPct(fall)}`}</span></div>`;
+  $("#strategyEvidence").innerHTML = d.evidence.periods.map((p) => `<div><h3>${p.label}</h3>${evidence("Strategia", p.strategy, p.strategy_mdd, true)}${evidence("WIG", p.wig, p.wig_mdd)}${evidence("Średnia spółek", p.segment, null)}</div>`).join("");
   $("#strategyVerdict").textContent = d.evidence.verdict;
 
   const shown = d.decision || (d.preview ? { ...d.preview, preview: true } : null);
@@ -28,12 +25,11 @@ function renderStrategy(d) {
   $("#strategyNotes").innerHTML = d.notes.map((n) => `<li>${sEsc(n)}</li>`).join("");
 
   const share = (v) => `${v > 0 ? "+" : ""}${fmt(v * 100, 1)}%`;
-  table($("#strategyGuard"), [
-    { label: "Warunek", render: (g) => g.label },
-    { label: "Teraz", num: true, render: (g) => (g.value === null ? `<span class="muted">${sEsc(g.wait)}</span>` : share(g.value)) },
-    { label: "Granica", num: true, render: (g) => share(g.limit) },
-    { label: "", render: (g) => ({ ok: '<span class="pos">w normie</span>', stop: '<b class="neg">STOP</b>', wait: '<span class="muted">za wcześnie</span>' }[g.state]) },
-  ], d.guard);
+  $("#strategyGuard").innerHTML = d.guard.map((g) => `<div class="guard ${g.state}">
+    <div class="guard-top"><span>${g.label}</span><b class="${g.state === "stop" ? "neg" : ""}">${g.value === null ? "za wcześnie" : g.state === "stop" ? `STOP ${share(g.value)}` : share(g.value)}</b></div>
+    <div class="track"><i style="width:${g.value === null ? 0 : Math.min(100, Math.max(0, (g.value / g.limit) * 100))}%"></i></div>
+    <span class="muted">granica ${share(g.limit)}${g.value === null ? `, ${sEsc(g.wait)}` : ""}</span></div>`).join("")
+    || '<p class="muted">Pojawią się po pierwszym zadaniu dziennym.</p>';
 
   const a = d.account;
   table($("#strategyOrders"), [
@@ -45,7 +41,7 @@ function renderStrategy(d) {
     { label: "Sztuk", num: true, render: (o) => `<input class="cell-input" data-f="qty" value="${o.qty}" inputmode="numeric">` },
     { label: "Cena", num: true, render: (o) => `<input class="cell-input" data-f="price" value="${String(o.price).replace(".", ",")}" inputmode="decimal">` },
     { label: "Prowizja", num: true, render: () => '<input class="cell-input" data-f="fee" value="0" inputmode="decimal">' },
-    { label: "", render: (o) => `<button class="btn sm" data-company="${sEsc(o.company)}" data-side="${o.side}">Wykonane</button>` },
+    { label: "", render: (o) => `<button class="btn ghost sm" data-company="${sEsc(o.company)}" data-side="${o.side}">Wykonane</button>` },
   ], d.orders);
   $$("#strategyOrders [data-company]").forEach((b) => (b.onclick = () => recordFill(b)));
   if (!d.orders.length) {

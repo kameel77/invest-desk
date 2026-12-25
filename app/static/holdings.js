@@ -25,14 +25,13 @@ function renderHoldings(d) {
     { label: "Udział w ryzyku", num: true, render: (p) => hShare(p.risk_share) },
     { label: "Notowanie z", render: (p) => p.last || "brak" },
     { label: "", render: (p) => `<button class="btn ghost sm" data-remove="${hEsc(p.symbol)}">Usuń</button>` },
-  ], d.positions);
+  ], d.positions, { empty: "Brak pozycji. Dodaj pierwszą poniżej." });
   $$("#holdingTable [data-remove]").forEach((b) => (b.onclick = () => removeHolding(b.dataset.remove)));
   table($("#holdingDrivers"), [
     { label: "Gdy", render: (x) => `${x.driver} ${x.move}` },
     { label: "Portfel zmieniał się o", num: true, render: (x) => `<span class="${sign(x.effect)}">${pct(x.effect * 100)}</span>` },
     { label: "W złotych", num: true, render: (x) => `<span class="${sign(x.effect)}">${fmt(x.effect * d.total, 0)}</span>` },
-  ], r ? r.drivers : []);
-  if (r && !r.drivers.length) $("#holdingDrivers").innerHTML = '<tbody><tr><td class="muted">Brak wyraźnej zależności od miedzi, ropy, złota, walut i obligacji USA.</td></tr></tbody>';
+  ], r ? r.drivers : [], { empty: r ? "Brak wyraźnej zależności od miedzi, ropy, złota, walut i obligacji USA." : "Pojawi się po dodaniu pozycji." });
 }
 
 async function loadHoldings() {

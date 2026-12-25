@@ -9,38 +9,31 @@ function statBox(lab, val, sub, cls) {
 function renderMarketStats(m) {
   $("#mktStats").innerHTML = [
     statBox("Instrumenty", m.analyzed, `z ${m.universe} na liście`),
-    statBox("Średni score", fmt(m.avg_score, 1),
-      `trend ${fmt(m.component_averages.trend, 2)} · mom ${fmt(m.component_averages.momentum, 2)} · rev ${fmt(m.component_averages.reversion, 2)}`,
-      m.avg_score >= 0 ? "pos" : "neg"),
-    statBox("Kupowalne", m.above_buy_threshold, "score ≥ 35", "pos"),
-    statBox("Sprzedawalne", m.below_sell_threshold, "score ≤ -25", "neg"),
-    statBox("Equity", fmt(m.account.equity), `gotówka ${fmt(m.account.cash)}`),
-    statBox("Zwrot", pct(m.account.total_return_pct), `zrealizowany ${fmt(m.account.realized_pnl)}`,
-      m.account.total_return_pct >= 0 ? "pos" : "neg"),
+    statBox("Średnia ocena", fmt(m.avg_score, 1), "od -100 do 100", sign(m.avg_score)),
+    statBox("Do kupna", m.above_buy_threshold, "ocena od 35"),
+    statBox("Do sprzedaży", m.below_sell_threshold, "ocena do -25"),
   ].join("");
 }
 
 function renderAccountStats(a) {
   $("#accountStats").innerHTML = [
-    statBox("Equity", fmt(a.equity), `start ${fmt(10000)}`),
-    statBox("Gotówka", fmt(a.cash), `${pct((a.cash / a.equity) * 100)} kapitału`),
-    statBox("Wartość poz.", fmt(a.market_value), `${a.open_positions} pozycji`),
-    statBox("Zrealizowany PnL", fmt(a.realized_pnl), "po zamkniętych",
-      a.realized_pnl >= 0 ? "pos" : "neg"),
-    statBox("Zwrot", pct(a.total_return_pct), "od kapitału startowego",
-      a.total_return_pct >= 0 ? "pos" : "neg"),
+    statBox("Gotówka", fmt(a.cash), `${fmt((a.cash / a.equity) * 100, 0)}% konta`),
+    statBox("W pozycjach", fmt(a.market_value), `liczba pozycji: ${a.open_positions}`),
+    statBox("Zamknięty wynik", fmt(a.realized_pnl), "ze sprzedanych", sign(a.realized_pnl)),
+    statBox("Zwrot", pct(a.total_return_pct), "od startu konta", sign(a.total_return_pct)),
   ].join("");
 }
 
-const BUCKET_COLORS = { ">=50": "#3fb950", "35-50": "#7ee787", "20-35": "#4c9aff",
-  "0-20": "#8b98a5", "<0": "#f85149" };
+const BUCKET_LABELS = { ">=50": "od 50", "35-50": "35 do 50", "20-35": "20 do 35", "0-20": "0 do 20", "<0": "poniżej 0" };
 
 function renderBuckets(buckets) {
   const total = Object.values(buckets).reduce((x, y) => x + y, 0) || 1;
+  $("#scoreBuckets").parentElement.querySelector(".mini-h").hidden = !Object.values(buckets).some(Boolean);
+  if (!Object.values(buckets).some(Boolean)) { $("#scoreBuckets").innerHTML = ""; return; }
   $("#scoreBuckets").innerHTML = Object.entries(buckets).map(([k, v]) => {
     const w = (v / total) * 100;
-    return `<div class="bucket"><span>${k}</span>`
-      + `<span class="track"><i style="width:${w}%;background:${BUCKET_COLORS[k] || "#8b98a5"}"></i></span>`
+    return `<div class="bucket"><span>${BUCKET_LABELS[k] || k}</span>`
+      + `<span class="track"><i style="width:${w}%"></i></span>`
       + `<span class="n">${v}</span></div>`;
   }).join("");
 }
@@ -49,24 +42,23 @@ function renderSignalStats(s, targetId) {
   const box = $(targetId || "#sigStats");
   if (!box) return;
   box.innerHTML = [
-    statBox("Sygnały", s.total, `${s.window_days} dni`),
-    statBox("Kup", s.by_side.BUY || 0, "", "pos"),
-    statBox("Sprzedaj", s.by_side.SELL || 0, "", "neg"),
-    statBox("Wykonane", s.executed, `realizacja ${fmt(s.execution_rate, 1)}%`),
-    statBox("Próg wejścia", fmt(s.thresholds.buy, 0), `wyjście ${fmt(s.thresholds.sell, 0)}`),
+    statBox("Sygnały", s.total, `ostatnie ${s.window_days} dni`),
+    statBox("Kupno", s.by_side.BUY || 0, `ocena od ${fmt(s.thresholds.buy, 0)}`),
+    statBox("Sprzedaż", s.by_side.SELL || 0, `ocena do ${fmt(s.thresholds.sell, 0)}`),
+    statBox("Wykonane", s.executed, `${fmt(s.execution_rate, 0)}% sygnałów`),
   ].join("");
   const meta = $("#sigWindowMeta");
-  if (meta) meta.textContent = `okno ${s.window_days} dni`;
+  if (meta) meta.textContent = `${s.window_days} dni`;
 }
 
 function renderByDay(byDay) {
   const box = $("#sigByDay");
   if (!box) return;
-  if (!byDay.length) { box.innerHTML = '<p class="muted">brak danych</p>'; return; }
+  if (!byDay.length) { box.innerHTML = '<p class="empty">Brak sygnałów w tym okresie.</p>'; return; }
   const max = Math.max(...byDay.map((d) => d.count)) || 1;
-  box.innerHTML = byDay.slice(-14).map((d) => {
-    const h = Math.max(3, (d.count / max) * 70);
-    const label = d.date.slice(5);
+  box.innerHTML = byDay.slice(-10).map((d) => {
+    const h = Math.max(3, (d.count / max) * 100);
+    const label = `${Number(d.date.slice(8))}.${d.date.slice(5, 7)}`;
     return `<div class="sb" title="${d.date}: ${d.count} sygnałów">`
       + `<b>${d.count}</b><i style="height:${h}px"></i><span>${label}</span></div>`;
   }).join("");
@@ -75,27 +67,27 @@ function renderByDay(byDay) {
 function renderTopBottom(m) {
   const cols = [
     { label: "Symbol", render: (r) => `<b>${r.symbol}</b>` },
-    { label: "Mkt", render: (r) => `<span class="pill">${r.market}</span>` },
-    { label: "Score", num: true, render: (r) => `<span class="scorenum ${sign(r.score)}">${fmt(r.score, 1)}</span>` },
+    { label: "Rynek", render: (r) => `<span class="pill">${r.market}</span>` },
+    { label: "Ocena", num: true, render: (r) => `<span class="scorenum ${sign(r.score)}">${fmt(r.score, 1)}</span>` },
     { label: "RSI", num: true, render: (r) => fmt(r.rsi, 0) },
-    { label: "20d", num: true, cls: (r) => sign(r.roc_fast), render: (r) => pct(r.roc_fast) },
+    { label: "20 sesji", num: true, cls: (r) => sign(r.roc_fast), render: (r) => pct(r.roc_fast) },
   ];
-  table($("#topTable"), cols, m.top, { onRow: showChart });
-  table($("#bottomTable"), cols, m.bottom, { onRow: showChart });
+  table($("#topTable"), cols, m.top.slice(0, 8), { onRow: showChart });
+  table($("#bottomTable"), cols, m.bottom.slice().sort((x, y) => x.score - y.score).slice(0, 8), { onRow: showChart });
 
-  const mover = (r) => [
+  const mover = [
     { label: "Symbol", render: (x) => `<b>${x.symbol}</b>` },
     { label: "Kurs", num: true, render: (x) => fmt(x.price) },
     { label: "Zmiana", num: true, render: (x) => `<span class="${sign(x.change_pct)}">${pct(x.change_pct)}</span>` },
   ];
-  table($("#gainersTable"), mover, m.gainers, { onRow: showChart });
-  table($("#losersTable"), mover, m.losers, { onRow: showChart });
+  table($("#gainersTable"), mover, m.gainers.slice(0, 3), { onRow: showChart });
+  table($("#losersTable"), mover, m.losers.slice(0, 3), { onRow: showChart });
 }
 
 function renderReasons(s) {
   table($("#reasonsTable"), [
-    { label: "Uzasadnienie", render: (r) => `<span class="muted">${r.reason}</span>` },
-    { label: "×", num: true, render: (r) => r.count },
+    { label: "Powód", render: (r) => reasonPl(r.reason) },
+    { label: "Ile razy", num: true, render: (r) => r.count },
   ], s.top_reasons);
 }
 
@@ -117,13 +109,13 @@ async function loadAnalytics() {
     table($("#symSignalsTable"), [
       { label: "Symbol", render: (r) => `<b>${r.symbol}</b>` },
       { label: "Sygnały", num: true, render: (r) => r.count },
-      { label: "Śr. score", num: true, cls: (r) => sign(r.avg_score), render: (r) => fmt(r.avg_score, 1) },
+      { label: "Średnia ocena", num: true, cls: (r) => sign(r.avg_score), render: (r) => fmt(r.avg_score, 1) },
     ], s.value.top_symbols, { onRow: showChart });
   }
 }
 
 window.resetAccount = async () => {
-  if (!confirm("Wyzerować konto papierowe? Usunie pozycje, zlecenia i sygnały.")) return;
+  if (!confirm("Wyzerować konto symulacji? Usunie pozycje, zlecenia i sygnały.")) return;
   const a = await api("/api/account/reset", { method: "POST" });
   renderAccountStats(a);
   toast("Konto wyzerowane");
