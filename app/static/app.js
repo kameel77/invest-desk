@@ -393,14 +393,15 @@ async function loadDaily() {
   const failed = d.steps.filter((s) => !s.ok).map((s) => `${s.name} (${s.message})`).join("; ");
   const last = d.last_run ? new Date(d.last_run).toLocaleString("pl-PL") : "";
   const text = {
-    never: "Zadanie dzienne nie jest uruchomione, więc rachunki papierowe nie podejmą decyzji. Zainstaluj: ./install_service.sh",
-    late: `Zadanie dzienne nie działa. Ostatnie uruchomienie: ${last}. Napraw: ./install_service.sh`,
+    never: d.running ? "Pierwsze zadanie dzienne trwa. Pobranie notowań GPW zajmuje kilkanaście minut."
+      : "Zadanie dzienne nie jest uruchomione, więc rachunki papierowe nie podejmą decyzji. Na Macu uruchom ./install_service.sh, na serwerze ustaw TD_DAILY=1.",
+    late: d.running ? "" : `Zadanie dzienne nie działa. Ostatnie uruchomienie: ${last}. ${d.on_server ? "Sprawdź logi serwera." : "Napraw: ./install_service.sh"}`,
     failed: `Zadanie dzienne, ${last}: nie udało się: ${failed}`,
   }[d.status];
   const banner = $("#dailyBanner");
   banner.hidden = !text;
   banner.textContent = text || "";
-  $("#dailyHint").textContent = d.status === "ok" ? `Zadanie dzienne i kopia bazy: ${last}, bez błędów` : "";
+  $("#dailyHint").textContent = d.running ? "Zadanie dzienne trwa." : d.status === "ok" ? `Zadanie dzienne i kopia bazy: ${last}, bez błędów` : "";
 }
 
 async function loadGpwPaper() {

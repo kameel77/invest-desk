@@ -6,7 +6,7 @@ Można uruchamiać codziennie. Decyzja zapada raz na miesiąc, na danych z końc
 poprzedniego miesiąca, i jest realizowana na otwarciu najbliższej sesji po jej
 zapisaniu. Prowadzone są dwa rachunki: z modelem ryzyka i kontrolny, z dawną
 regułą 60 dni. Bez kompletnych danych nie zapada żadna decyzja.
-Wymaga: pip install -r requirements-research.txt
+Wymaga: pip install -r requirements.txt
 """
 from __future__ import annotations
 

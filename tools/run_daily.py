@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import fcntl
+import os
 import shutil
 import subprocess
 import sys
@@ -121,6 +122,7 @@ def main() -> None:
         except BlockingIOError:
             print("Zadanie dzienne już trwa.")
             return
+        os.nice(10)      # the dashboard, and other apps on the same server, go first
         ok = run(dt.datetime.now(daily.WARSAW), args.if_due)
     sys.exit(0 if ok else 1)
 

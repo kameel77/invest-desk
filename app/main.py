@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import auth, config, daily, db, etf_paper, execution, fundamentals, gpw_paper, gpw_strategy, holdings, market, scanner, signals
+from . import auth, config, daily, db, etf_paper, execution, fundamentals, gpw_paper, gpw_strategy, holdings, market, scanner, scheduler, signals
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,6 +34,7 @@ app.add_middleware(auth.PasswordGate)
 
 _scan_lock = asyncio.Lock()
 _scan_task: Optional[asyncio.Task] = None
+_daily_task: Optional[asyncio.Task] = None
 
 
 @app.on_event("startup")
@@ -42,16 +43,18 @@ async def _startup() -> None:
     for sym in db.get_watchlist():
         db.add_to_watchlist(sym)
     log.info("paper account: cash=%.2f equity=%.2f", db.get_cash(), execution.equity()["equity"])
-    global _scan_task
+    global _scan_task, _daily_task
     _scan_task = asyncio.create_task(_scan_loop())
+    if config.DAILY:
+        _daily_task = asyncio.create_task(scheduler.loop())
 
 
 @app.on_event("shutdown")
 async def _shutdown() -> None:
-    if _scan_task:
-        _scan_task.cancel()
+    for task in filter(None, (_scan_task, _daily_task)):
+        task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
-            await _scan_task
+            await task
     await market.close_client()
     await fundamentals.close_client()
 
@@ -136,7 +139,7 @@ async def health() -> dict[str, Any]:
 @app.get("/api/daily")
 def daily_state() -> dict[str, Any]:
     """Whether the daily job (backup, paper accounts, signal test) is running."""
-    return daily.status()
+    return {**daily.status(), "on_server": config.DAILY, "running": scheduler.running()}
 
 
 @app.get("/api/account")
