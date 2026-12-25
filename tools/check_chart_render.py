@@ -46,11 +46,13 @@ class RecordingCtx:
 
 def main() -> int:
     symbol = sys.argv[1] if len(sys.argv) > 1 else "CDR.WA"
-    data = fetch(f"/api/candles/{symbol}?limit=200")
+    data = fetch(f"/api/candles/{symbol}?limit=200&ma=sma50,ema20")
+    levels = fetch(f"/api/levels/{symbol}")
     bars = data["bars"]
     print(f"{symbol}: {data['count']} bars, first {bars[0]['ts']}, last {bars[-1]['ts']}")
 
     js = (ROOT / "app" / "static" / "app.js").read_text()
+    tools = (ROOT / "app" / "static" / "charttools.js").read_text()
     # Lift the two functions under test out of the module.
     def grab(name: str) -> str:
         m = re.search(rf"function {name}\(", js)
@@ -72,6 +74,9 @@ def main() -> int:
     harness = f"""
 globalThis.window = globalThis.window || {{}};
 window.devicePixelRatio = window.devicePixelRatio || 1;
+window.innerHeight = 900;
+const cssColor = () => "#888888";
+globalThis.document = {{ addEventListener() {{}} }};
 const __ops = [];
 const rec = (name) => (...a) => __ops.push([name, ...a]);
 // Formatters app.js defines at module scope; the crosshair calls fmt().
@@ -84,6 +89,7 @@ const ctx = new Proxy({{ textAlign: "left", font: "", fillStyle: "", strokeStyle
   {{
     get(t, p) {{
       if (p === "fillText") return (txt, x, y) => __ops.push(["fillText", txt, x, y]);
+      if (p === "measureText") return (txt) => ({{ width: String(txt).length * 7 }});
       if (typeof t[p] !== "undefined") return t[p];
       return rec(p);
     }},
@@ -93,7 +99,7 @@ const ctx = new Proxy({{ textAlign: "left", font: "", fillStyle: "", strokeStyle
 // hand back a canvas-shaped object for that selector and a no-op sink for the
 // text nodes it also writes to.
 const $ = (sel) => sel === "#priceChart"
-  ? {{ width: 900, height: 300, clientWidth: 900, getContext: () => ctx }}
+  ? {{ width: 900, height: 300, clientWidth: 900, getContext: () => ctx, addEventListener() {{}} }}
   : {{ set textContent(v) {{}}, get textContent() {{ return ""; }},
       set className(v) {{}}, get className() {{ return ""; }} }};
 // Module-level state app.js owns; drawPrice now reads/writes these.
@@ -102,6 +108,11 @@ let chartGeom = null;
 let hoverIndex = BARS.length - 1;
 // Candle-colour palette (green=up by default; app.js also has a "pl" variant).
 let candlePalette = {{ up: "#3fb950", down: "#f85149" }};
+{tools}
+chartTools = {{ averages: [{{ key: "sma50", color: 0 }}, {{ key: "ema20", color: 1 }}], zones: true, year: true }};
+chartAverages = {json.dumps(data["averages"])};
+chartLevels = {json.dumps(levels)};
+{grab("axisTicks")}
 {grab("drawCrosshair")}
 {grab("drawPrice")}
 drawPrice(BARS);

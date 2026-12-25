@@ -169,6 +169,14 @@ CREATE TABLE IF NOT EXISTS strategy_ledger (
     cash    REAL NOT NULL       -- effect on cash
 );
 
+-- Horizontal price levels the owner drew on a chart.
+CREATE TABLE IF NOT EXISTS chart_levels (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    symbol TEXT NOT NULL,
+    price  REAL NOT NULL,
+    UNIQUE (symbol, price)
+);
+
 CREATE TABLE IF NOT EXISTS watchlist (
     symbol  TEXT PRIMARY KEY,
     added_ts INTEGER NOT NULL,
@@ -553,3 +561,20 @@ def get_watchlist() -> list[str]:
     for s in config.DEFAULT_WATCHLIST:
         add_to_watchlist(s)
     return list(config.DEFAULT_WATCHLIST)
+
+
+# --- levels drawn on charts -----------------------------------------------
+
+def get_chart_levels(symbol: str) -> list[dict[str, Any]]:
+    rows = get_conn().execute("SELECT id, price FROM chart_levels WHERE symbol=? ORDER BY price", (symbol.upper(),))
+    return [dict(r) for r in rows]
+
+
+def add_chart_level(symbol: str, price: float) -> None:
+    with tx() as conn:
+        conn.execute("INSERT OR IGNORE INTO chart_levels(symbol, price) VALUES (?,?)", (symbol.upper(), price))
+
+
+def remove_chart_level(symbol: str, level_id: int) -> None:
+    with tx() as conn:
+        conn.execute("DELETE FROM chart_levels WHERE symbol=? AND id=?", (symbol.upper(), level_id))
