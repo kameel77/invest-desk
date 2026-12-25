@@ -28,6 +28,7 @@ function activeLevels() {
     ...(chartTools.zones ? d.zones.map((z) => ({ ...z, name: z.kind === "support" ? "Wsparcie" : "Opór", color: "--muted" })) : []),
     ...(chartTools.year && d.year ? [{ name: "Szczyt roku", price: d.year.high, color: "--muted", dash: [6, 4] },
       { name: "Dołek roku", price: d.year.low, color: "--muted", dash: [6, 4] }] : []),
+    ...(d.purchase && d.purchase.comparable ? [{ name: "Mój zakup", price: d.purchase.price, color: "--fg", dash: [12, 5], strong: true }] : []),
     ...d.own.map((o) => ({ ...o, name: "Mój poziom", own: true, color: "--fg" })),
   ];
 }
@@ -61,7 +62,7 @@ function drawLevels(ctx, g) {
       ctx.globalAlpha = 0.16;
       ctx.fillRect(0, top, g.PW, h);
     } else {
-      ctx.lineWidth = l.own ? 1.5 : 1;
+      ctx.lineWidth = l.strong ? 2 : l.own ? 1.5 : 1;
       if (l.dash) ctx.setLineDash(l.dash);
       ctx.beginPath(); ctx.moveTo(0, g.y(l.price)); ctx.lineTo(g.PW, g.y(l.price)); ctx.stroke();
     }
@@ -124,10 +125,22 @@ function renderAverages(i = chartBars.length - 1) {
   }));
 }
 
+/** What the owner paid and where the price is now. Quantities and prices come from the strategy ledger. */
+function purchaseText(d) {
+  const p = d && d.purchase;
+  if (!p) return "";
+  const held = `<b>Mój zakup:</b> ${fmt(p.qty, 0)} szt., średnio po ${levelPrice(p.price)} PLN z prowizją.`;
+  if (!p.comparable) return `${held} Linii nie rysuję, bo cena z dziennika różni się od notowań z dnia zakupu o ponad 25%. Mógł być podział akcji albo pomyłka we wpisie.`;
+  if (!d.price) return held;
+  const gain = d.price / p.price - 1, money = (d.price - p.price) * p.qty;
+  return `${held} Teraz <b class="${sign(gain)}">${pct(gain * 100)}</b>, czyli <b class="${sign(money)}">${money > 0 ? "+" : ""}${fmt(money, 0)} PLN</b> przed kosztem sprzedaży i podatkiem.`;
+}
+
 function renderLevels() {
   const d = chartLevels;
   $("#showZones").checked = chartTools.zones;
   $("#showYear").checked = chartTools.year;
+  $("#purchaseInfo").innerHTML = purchaseText(d);
   const away = (l) => l.price / d.price - 1;
   table($("#levelTable"), [
     { label: "Poziom", render: (l) => l.name },

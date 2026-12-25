@@ -320,6 +320,8 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent); }
 .chart-tools input:not([type=checkbox]), .chart-tools select { height: 30px; padding: 0 9px; font-size: 13px; }
 .chart-tools input:not([type=checkbox]) { width: 116px; }
 .chart-tools [aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.purchase { margin-bottom: 10px; font-size: 14px; }
+.purchase:empty { display: none; }
 .ma-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .ma-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 3px 0 10px; border-radius: 8px; background: var(--raised); font-size: 13px; font-variant-numeric: tabular-nums; }
 .ma-chip i { width: 14px; height: 3px; border-radius: 2px; }

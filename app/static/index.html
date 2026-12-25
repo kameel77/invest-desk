@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>Trading Desk</title>
 <script>try { if (localStorage.getItem("tdTheme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) { /* storage blocked */ }</script>
-<link rel="stylesheet" href="/static/styles.css?v=20261225-9">
+<link rel="stylesheet" href="/static/styles.css?v=20261225-10">
 </head>
 <body>
 <aside class="side">
@@ -379,6 +379,7 @@
             <button type="button" class="btn ghost sm" id="btnPickLevel" aria-pressed="false">Wskaż na wykresie</button>
           </form>
         </div>
+        <p class="purchase" id="purchaseInfo"></p>
         <canvas id="priceChart" width="1600" height="560"></canvas>
         <p class="hint">Najedź na wykres, aby zobaczyć ceny, średnie i wolumen z danego dnia. Esc zamyka. Średnie i poziomy pomagają czytać wykres. Nie są sygnałem kupna ani sprzedaży.</p>
         <table id="levelTable"></table>
@@ -397,13 +398,13 @@
 
 <!-- ?v= is bumped per deploy: the browser cached a stale app.js and kept
      rendering the previous candle colours after a fix. -->
-<script src="/static/app.js?v=20261225-9"></script>
-<script src="/static/charttools.js?v=20261225-9"></script>
-<script src="/static/fundamentals.js?v=20261225-9"></script>
-<script src="/static/analytics.js?v=20261225-9"></script>
-<script src="/static/strategy.js?v=20261225-9"></script>
-<script src="/static/holdings.js?v=20261225-9"></script>
-<script src="/static/backtest.js?v=20261225-9"></script>
-<script src="/static/help.js?v=20261225-9"></script>
+<script src="/static/app.js?v=20261225-10"></script>
+<script src="/static/charttools.js?v=20261225-10"></script>
+<script src="/static/fundamentals.js?v=20261225-10"></script>
+<script src="/static/analytics.js?v=20261225-10"></script>
+<script src="/static/strategy.js?v=20261225-10"></script>
+<script src="/static/holdings.js?v=20261225-10"></script>
+<script src="/static/backtest.js?v=20261225-10"></script>
+<script src="/static/help.js?v=20261225-10"></script>
 </body>
 </html>

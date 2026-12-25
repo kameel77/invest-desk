@@ -9,8 +9,9 @@ resistance often becomes support. Turns within one ATR of each other form one zo
 """
 from __future__ import annotations
 
+import datetime as dt
 import re
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
 import numpy as np
 import pandas as pd
@@ -25,6 +26,7 @@ LOOKBACK = 250               # about a year of sessions
 ZONE_ATR = 1.0
 MIN_TOUCHES = 2
 PER_SIDE = 3
+PRICE_GAP = 0.25             # a fill this far from that day's close means a split or a typing error
 
 
 def parse_averages(text: str) -> list[tuple[str, str, int]]:
@@ -77,10 +79,23 @@ def nearest(found: list[dict[str, Any]], price: float) -> list[dict[str, Any]]:
     return below[-PER_SIDE:] + above[:PER_SIDE]
 
 
-def report(symbol: str) -> dict[str, Any]:
+def purchase(symbol: str, mine: Mapping[str, Any]) -> dict[str, Any]:
+    """The owner's average cost, ``comparable`` only when the chart still uses the same price scale.
+
+    Quotes are rescaled after a split and the ledger is not, so each fill is checked
+    against the close of its own day.
+    """
+    rows = db.get_candles(symbol, limit=5000)
+    closes = {str(dt.datetime.fromtimestamp(r["ts"], dt.timezone.utc).date()): r["close"] for r in rows}
+    comparable = all(abs(lot["paid"] / closes[lot["day"]] - 1) <= PRICE_GAP for lot in mine["lots"] if closes.get(lot["day"]))
+    return {"price": mine["price"], "qty": mine["qty"], "comparable": comparable}
+
+
+def report(symbol: str, mine: Optional[Mapping[str, Any]] = None) -> dict[str, Any]:
     symbol = symbol.upper()
     out: dict[str, Any] = {"symbol": symbol, "price": None, "atr": None, "year": None,
-                           "zones": [], "own": db.get_chart_levels(symbol)}
+                           "zones": [], "own": db.get_chart_levels(symbol),
+                           "purchase": purchase(symbol, mine) if mine else None}
     df: Optional[pd.DataFrame] = signals.load_frame(symbol, limit=LOOKBACK + 50)
     if df is None:
         return out

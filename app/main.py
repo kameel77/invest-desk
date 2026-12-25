@@ -211,7 +211,8 @@ async def candles(symbol: str, limit: int = 250, refresh: bool = False, ma: str 
         wanted = levels.parse_averages(ma)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    if refresh or market.candle_count(symbol) == 0:
+    # The scanner refreshes only the watchlist. Other charts refresh here, at most once per CANDLE_TTL.
+    if refresh or market.candle_count(symbol) == 0 or symbol not in db.get_watchlist():
         await market.fetch_candles(symbol, force=refresh)
     limit = max(1, min(limit, 1000))
     # Averages start before the first visible bar, so they need the history in front of it.
@@ -232,21 +233,23 @@ async def candles(symbol: str, limit: int = 250, refresh: bool = False, ma: str 
 
 
 @app.get("/api/levels/{symbol}")
-def chart_levels(symbol: str) -> dict[str, Any]:
-    """Support and resistance zones, the yearly range and the owner's own levels."""
-    return levels.report(symbol)
+async def chart_levels(symbol: str) -> dict[str, Any]:
+    """Support and resistance zones, the yearly range, the owner's own levels and purchase price."""
+    company = next((c for c, s in (await gpw_strategy.symbols()).items() if s == symbol.upper()), None)
+    mine = gpw_strategy.purchases().get(company) if company else None
+    return levels.report(symbol, mine)
 
 
 @app.post("/api/levels/{symbol}")
-def chart_level_add(symbol: str, item: LevelIn) -> dict[str, Any]:
+async def chart_level_add(symbol: str, item: LevelIn) -> dict[str, Any]:
     db.add_chart_level(symbol, item.price)
-    return levels.report(symbol)
+    return await chart_levels(symbol)
 
 
 @app.delete("/api/levels/{symbol}/{level_id}")
-def chart_level_remove(symbol: str, level_id: int) -> dict[str, Any]:
+async def chart_level_remove(symbol: str, level_id: int) -> dict[str, Any]:
     db.remove_chart_level(symbol, level_id)
-    return levels.report(symbol)
+    return await chart_levels(symbol)
 
 
 @app.get("/api/analysis/{symbol}")
@@ -536,8 +539,12 @@ def gpw_paper_state() -> dict[str, Any]:
 # --- real money run by the GPW strategy -----------------------------------
 
 @app.get("/api/strategy")
-def strategy_report() -> dict[str, Any]:
-    return gpw_strategy.report()
+async def strategy_report() -> dict[str, Any]:
+    charts = await gpw_strategy.symbols()
+    out = await asyncio.to_thread(gpw_strategy.report)
+    for p in out["positions"]:
+        p["symbol"] = charts.get(p["company"])       # opens the chart; None when Yahoo does not know the company
+    return out
 
 
 @app.post("/api/strategy/deposit")

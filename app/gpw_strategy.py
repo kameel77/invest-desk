@@ -8,15 +8,18 @@ Amounts come from raw closes of the exchange archive, saved by ``tools/run_gpw_p
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import math
+import re
+import time
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
 import pandas as pd
 
-from . import config, db, gpw_paper
+from . import config, db, gpw_paper, market as quotes_feed
 
 COST = 0.005                 # per side, as tested
 SKIP_BELOW = 0.20            # a change under 20% of a full position is not worth the fee
@@ -122,6 +125,66 @@ def remove(entry: int) -> None:
     _check([r for r in rows if r["id"] != entry])
     with db.tx() as conn:
         conn.execute("DELETE FROM strategy_ledger WHERE id=?", (entry,))
+
+
+# --- shares still held ----------------------------------------------------------
+
+def purchases(rows: Optional[list[dict[str, Any]]] = None) -> dict[str, dict[str, Any]]:
+    """Shares still held and what they cost each, fees included.
+
+    The first shares bought are the first sold, as in the Polish tax return.
+    """
+    lots: dict[str, list[dict[str, Any]]] = {}
+    # Within a day purchases go first: the ledger checks holdings at the end of a day.
+    for r in sorted(ledger() if rows is None else rows, key=lambda r: (r["day"], r["qty"] < 0)):
+        if not r["company"]:
+            continue
+        mine = lots.setdefault(r["company"], [])
+        if r["qty"] > 0:
+            mine.append({"day": r["day"], "qty": r["qty"], "paid": r["price"], "cost": r["price"] + r["fee"] / r["qty"]})
+            continue
+        left = -r["qty"]
+        while left > 0 and mine:
+            taken = min(left, mine[0]["qty"])
+            mine[0]["qty"] -= taken
+            left -= taken
+            if mine[0]["qty"] <= 0:
+                mine.pop(0)
+    return {c: {"qty": (qty := sum(x["qty"] for x in mine)), "price": sum(x["qty"] * x["cost"] for x in mine) / qty, "lots": mine}
+            for c, mine in lots.items() if mine}
+
+
+LOOKUP_AGAIN = 3600          # seconds before asking again about a company that was not found
+_not_found: dict[str, float] = {}
+
+
+def _saved_symbols() -> dict[str, str]:
+    row = db.get_conn().execute("SELECT v FROM kv WHERE k='strategy_symbols'").fetchone()
+    return json.loads(row["v"]) if row else {}
+
+
+async def symbols(timeout: float = 8.0) -> dict[str, str]:
+    """Chart symbol of every held company. The ledger knows them by ISIN; each is looked up once and saved."""
+    held, known = purchases(), _saved_symbols()
+    missing = [c for c in held if c not in known and time.time() - _not_found.get(c, 0) > LOOKUP_AGAIN]
+    if missing:
+        limit = asyncio.Semaphore(4)
+
+        async def find(company: str) -> None:
+            async with limit:
+                got = await quotes_feed.resolve_symbol(company)
+            if got and re.fullmatch(r"[A-Z0-9]+\.WA", got["symbol"]):
+                known[company] = got["symbol"]
+
+        try:
+            await asyncio.wait_for(asyncio.gather(*(find(c) for c in missing), return_exceptions=True), timeout)
+        except asyncio.TimeoutError:
+            pass                                       # keep what was found, ask for the rest later
+        _not_found.update({c: time.time() for c in missing if c not in known})
+        with db.tx() as conn:
+            conn.execute("INSERT INTO kv(k, v) VALUES ('strategy_symbols', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                         (json.dumps(known),))
+    return {c: known[c] for c in held if c in known}
 
 
 # --- reasons to stop ----------------------------------------------------------
@@ -272,6 +335,7 @@ def report(today: Optional[dt.date] = None) -> dict[str, Any]:
             held[r["company"]] = held.get(r["company"], 0) + r["qty"]
     held = {c: q for c, q in held.items() if q}
     names = {r["company"]: r["name"] for r in rows if r["company"]}
+    bought = purchases(rows)
     cash, paid = sum(r["cash"] for r in rows), sum(r["cash"] for r in rows if not r["company"])
     value = cash
     for company, qty in held.items():
@@ -280,6 +344,7 @@ def report(today: Optional[dt.date] = None) -> dict[str, Any]:
         price = quote["close"] if quote else mine[-1]["price"]
         value += qty * price
         out["positions"].append({"company": company, "name": names[company], "qty": qty, "price": price, "value": round(qty * price, 2),
+                                 "bought": bought[company]["price"],
                                  "date": quote["date"] if quote else None,
                                  "result": round(qty * price + sum(r["cash"] for r in mine), 2)})
         if quote is None or (today - dt.date.fromisoformat(quote["date"])).days > STALE_DAYS:

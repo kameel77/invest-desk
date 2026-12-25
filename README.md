@@ -616,6 +616,7 @@ Służą do czytania wykresu. Nie zasilają skanera, rachunków papierowych ani 
 
 - **Średnie** liczy serwer z historii sprzed widocznego okresu, tym samym wzorem co zakładka „Analiza”. Wybór średnich pamięta przeglądarka.
 - **Wsparcia i opory:** cena, przy której kurs w ostatnich 250 sesjach zawrócił co najmniej 2 razy. Zwrot to skrajna cena z 5 sesji w obie strony, zwroty bliższe niż 1 ATR tworzą jeden pas (`app/levels.py`).
+- **Mój zakup:** średni koszt akcji, które nadal masz według dziennika strategii GPW, z prowizją (najpierw schodzą kupione najwcześniej). Spółkę z dziennika (ISIN) aplikacja sama łączy z symbolem Yahoo. Linia znika, gdy cena zakupu odbiega od notowań z tamtego dnia o ponad 25%, bo to zwykle podział akcji.
 - **Własne poziomy** są w bazie (`chart_levels`), więc widać je na każdym urządzeniu i trafiają do kopii zapasowej.
 
 **Czy pasy przewidują odbicie? Prawie nie (2026-12-25).** 51 instrumentów z listy, do 20 lat, `tools/run_zone_check.py`:

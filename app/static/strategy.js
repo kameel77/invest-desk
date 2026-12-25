@@ -61,11 +61,12 @@ function renderStrategy(d) {
   table($("#strategyPositions"), [
     { label: "Spółka", render: (p) => `<b>${sEsc(p.name)}</b>` },
     { label: "Sztuk", num: true, render: (p) => fmt(p.qty, 0) },
+    { label: "Cena zakupu", num: true, render: (p) => fmt(p.bought) },
     { label: "Kurs", num: true, render: (p) => fmt(p.price) },
     { label: "Wartość (PLN)", num: true, render: (p) => fmt(p.value, 0) },
     { label: "Wynik na spółce", num: true, render: (p) => sMoney(p.result) },
     { label: "Notowanie z", render: (p) => p.date || "brak" },
-  ], d.positions);
+  ], d.positions, { onRow: showChart });
   if (!d.positions.length) sEmpty("#strategyPositions", "Brak akcji.");
   table($("#strategyLedger"), [
     { label: "Data", render: (r) => r.day },
