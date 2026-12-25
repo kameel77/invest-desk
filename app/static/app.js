@@ -29,9 +29,9 @@ const ts2date = (ts) => new Date(ts * 1000).toLocaleString("pl-PL", { day: "2-di
 let chartSymbol = null;
 let lastScan = null;
 let chartBars = [];       // bars currently drawn
-let chartGeom = null;     // {x(i), y(v), slot, n} — needed to map mouse x -> bar
+let chartGeom = null;     // {x(i), y(v), price(py), slot, n} — maps the mouse to a bar and a price
 let hoverIndex = -1;
-let chartRange = 200;
+let chartRange = 250;
 // "intl": a rise is green. "pl": a rise is red. The names are stored in the browser.
 let candlePalette = { up: "#3fbf7f", down: "#f4716b" };
 const PALETTES = {
@@ -49,6 +49,8 @@ function setPalette(name) {
 function showChart(sym) {
   chartSymbol = sym;
   hoverIndex = -1;
+  chartBars = []; chartAverages = {}; chartLevels = null;     // never draw one company over another
+  setPicking(false); renderAverages(); renderLevels();
   switchModalTab("price");
   $("#chartModal").hidden = false;
   document.body.style.overflow = "hidden";
@@ -494,10 +496,13 @@ async function loadChart() {
   if (!chartSymbol) return;
   $("#modalSub").textContent = "wczytywanie…";
   try {
-    const d = await api(`/api/candles/${encodeURIComponent(chartSymbol)}?limit=${chartRange}`);
-    chartBars = d.bars;
+    const sym = chartSymbol;
+    const d = await api(`/api/candles/${encodeURIComponent(sym)}?limit=${chartRange}${averagesQuery()}`);
+    if (sym !== chartSymbol) return;                 // another chart was opened in the meantime
+    chartBars = d.bars; chartAverages = d.averages;
     drawPrice(chartBars);
     setReadout(chartBars.length ? chartBars.length - 1 : -1);
+    await loadLevels();
     const q = (await api("/api/quotes")).quotes.find((x) => x.symbol === chartSymbol);
     const bits = [];
     if (q) bits.push(`${fmt(q.price)} ${q.currency || ""} · ${pct(q.change_pct)} · ${q.exchange || ""} · ${ts2date(q.ts)}`);
@@ -513,7 +518,7 @@ async function loadChart() {
 function drawPrice(bars) {
   const c = $("#priceChart");
   const dpr = window.devicePixelRatio || 1;
-  const H = Math.max(300, Math.min(560, window.innerHeight - 250));
+  const H = Math.max(300, Math.min(500, window.innerHeight - 430));
   c.width = c.clientWidth * dpr; c.height = H * dpr;
   const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const W = c.clientWidth;
@@ -531,26 +536,33 @@ function drawPrice(bars) {
   const n = bars.length;
   const highs = bars.map((b) => b.h), lows = bars.map((b) => b.l);
   const maxVol = Math.max(...bars.map((b) => b.v || 0)) || 1;
-  let hi = Math.max(...highs), lo = Math.min(...lows);
+  let [lo, hi] = overlayRange(Math.min(...lows), Math.max(...highs));
   const pad = (hi - lo) * 0.06 || hi * 0.02 || 1;
   hi += pad; lo -= pad;
 
-  const slot = W / n;
+  // Right margin for the names of averages and levels.
+  const labels = overlayLabels(lo, hi, W < 700);
+  ctx.font = "12px Geist, sans-serif";
+  const PW = W - (labels.length ? Math.ceil(Math.max(...labels.map((l) => ctx.measureText(l.text).width))) + 18 : 0);
+
+  const slot = (PW - 4) / n;
   const bw = Math.max(1, Math.min(9, slot * 0.62));
   const x = (i) => 4 + i * slot + slot / 2;
   const y = (v) => PRICE_H - 6 - ((v - lo) / (hi - lo)) * (PRICE_H - 26);
-  const vy = (v) => VOL_TOP + VOL_H - (v / maxVol) * VOL_H;
-  chartGeom = { x, y, vy, slot, n, lo, hi, PRICE_H, VOL_TOP, VOL_H, W, bw };
+  const price = (py) => lo + ((PRICE_H - 6 - py) / (PRICE_H - 26)) * (hi - lo);     // inverse of y
+  chartGeom = { x, y, price, slot, n, lo, hi, PRICE_H, VOL_TOP, VOL_H, PW };
 
   // grid + price axis
   ctx.strokeStyle = cssColor("--border"); ctx.lineWidth = 1;
   ctx.fillStyle = cssColor("--muted"); ctx.font = "12px Geist, sans-serif";
-  for (const val of axisTicks(lo, hi, 5)) {
+  for (const val of axisTicks(lo, hi, 8)) {
     const gy = y(val);
     if (gy < 16) continue;
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(PW, gy); ctx.stroke();
     ctx.fillText(fmt(val, hi - lo < 8 ? 2 : 0), 3, gy - 4);
   }
+
+  drawLevels(ctx, chartGeom);
 
   // Candles are coloured by their own open→close direction, which is what
   // a green/red convention means. The palette decides which colour is "up":
@@ -565,6 +577,8 @@ function drawPrice(bars) {
     ctx.fillRect(x(i) - bw / 2, top, bw, Math.max(1, bot - top));
   });
 
+  drawAverages(ctx, chartGeom, labels);
+
   // volume
   bars.forEach((b, i) => {
     const base = b.c >= b.o ? candlePalette.up : candlePalette.down;
@@ -573,7 +587,7 @@ function drawPrice(bars) {
     ctx.fillRect(x(i) - bw / 2, VOL_TOP + VOL_H - vh, bw, vh);
   });
   ctx.strokeStyle = cssColor("--border");
-  ctx.beginPath(); ctx.moveTo(0, VOL_TOP + VOL_H + 1); ctx.lineTo(W, VOL_TOP + VOL_H + 1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, VOL_TOP + VOL_H + 1); ctx.lineTo(PW, VOL_TOP + VOL_H + 1); ctx.stroke();
   ctx.fillStyle = cssColor("--muted"); ctx.font = "12px Geist, sans-serif";
   ctx.fillText("Wolumen", 4, VOL_TOP + 10);
 
@@ -583,11 +597,12 @@ function drawPrice(bars) {
     const d = new Date(bars[i].ts * 1000);
     const t = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
     ctx.textAlign = anchor;
-    ctx.fillText(t, i === 0 ? 4 : (i === n - 1 ? W - 4 : W / 2), H - 6);
+    ctx.fillText(t, i === 0 ? 4 : (i === n - 1 ? PW - 4 : PW / 2), H - 6);
     ctx.textAlign = "left";
   };
   label(0, "left"); label(Math.floor(n / 2), "center"); label(n - 1, "right");
   if (hoverIndex >= 0 && hoverIndex < n) drawCrosshair(ctx, hoverIndex);
+  drawPick(ctx, chartGeom);
 }
 
 /** Vertical crosshair + price tag on the hovered bar. */
@@ -607,23 +622,24 @@ function drawCrosshair(ctx, i) {
   const cy = g.y(b.c);
   ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
   ctx.fillStyle = b.c >= b.o ? candlePalette.up : candlePalette.down; ctx.fill();
-  // price tag pinned to the right edge
+  // price tag at the right edge of the plot, clear of the names in the margin
   const tag = fmt(b.c);
   ctx.font = "12px Geist, sans-serif";
   const w = ctx.measureText(tag).width + 10;
   ctx.fillStyle = cssColor("--raised");
-  ctx.fillRect(g.W - w - 2, cy - 8, w, 16);
+  ctx.fillRect(g.PW - w - 2, cy - 8, w, 16);
   ctx.strokeStyle = cssColor("--border");
-  ctx.strokeRect(g.W - w - 2, cy - 8, w, 16);
+  ctx.strokeRect(g.PW - w - 2, cy - 8, w, 16);
   ctx.fillStyle = cssColor("--fg");
   ctx.textAlign = "center";
-  ctx.fillText(tag, g.W - w / 2 - 2, cy + 3.5);
+  ctx.fillText(tag, g.PW - w / 2 - 2, cy + 3.5);
   ctx.textAlign = "left";
   ctx.restore();
 }
 
 /** Fill the OHLCV readout strip for bar `i` (or clear it with -1). */
 function setReadout(i) {
+  renderAverages(i);
   const b = chartBars[i];
   if (!b) {
     ["rdDate", "rdO", "rdH", "rdL", "rdC", "rdV", "rdChg", "rdChgPct", "rdChgPrev"]

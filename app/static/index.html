@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Trading Desk</title>
-<link rel="stylesheet" href="/static/styles.css?v=20261225-7">
+<link rel="stylesheet" href="/static/styles.css?v=20261225-8">
 </head>
 <body>
 <aside class="side">
@@ -326,7 +326,7 @@
         <div class="seg" id="rangeSeg">
           <button data-range="60" class="seg-btn">3M</button>
           <button data-range="120" class="seg-btn">6M</button>
-          <button data-range="200" class="seg-btn active">1R</button>
+          <button data-range="250" class="seg-btn active">1R</button>
           <button data-range="500" class="seg-btn">2R</button>
         </div>
         <div class="seg" id="colorSeg">
@@ -356,8 +356,28 @@
           <span>Wolumen <b id="rdV">—</b></span>
           <span class="muted">w ciągu sesji <b id="rdChgPct">—</b></span>
         </div>
+        <div class="chart-tools">
+          <span class="tool-name">Średnie kroczące</span>
+          <span id="maList" class="ma-list"></span>
+          <form id="maForm" class="row">
+            <select id="maKind" aria-label="Rodzaj średniej"><option value="sma">Zwykła (SMA)</option><option value="ema">Wykładnicza (EMA)</option></select>
+            <input id="maPeriod" inputmode="numeric" placeholder="sesji, np. 20" aria-label="Liczba sesji" required>
+            <button class="btn ghost sm">Dodaj średnią</button>
+          </form>
+        </div>
+        <div class="chart-tools">
+          <span class="tool-name">Poziomy</span>
+          <label class="chk"><input type="checkbox" id="showZones"> Wsparcia i opory</label>
+          <label class="chk"><input type="checkbox" id="showYear"> Szczyt i dołek roku</label>
+          <form id="levelForm" class="row">
+            <input id="levelPrice" inputmode="decimal" placeholder="cena, np. 120" aria-label="Cena poziomu" required>
+            <button class="btn ghost sm">Dodaj poziom</button>
+            <button type="button" class="btn ghost sm" id="btnPickLevel" aria-pressed="false">Wskaż na wykresie</button>
+          </form>
+        </div>
         <canvas id="priceChart" width="1600" height="560"></canvas>
-        <p class="hint">Najedź na wykres, aby zobaczyć ceny i wolumen z danego dnia. Esc zamyka.</p>
+        <p class="hint">Najedź na wykres, aby zobaczyć ceny, średnie i wolumen z danego dnia. Esc zamyka. Średnie i poziomy pomagają czytać wykres. Nie są sygnałem kupna ani sprzedaży.</p>
+        <table id="levelTable"></table>
       </section>
 
       <section class="mtab-pane" id="mpane-analysis">
@@ -373,12 +393,13 @@
 
 <!-- ?v= is bumped per deploy: the browser cached a stale app.js and kept
      rendering the previous candle colours after a fix. -->
-<script src="/static/app.js?v=20261225-7"></script>
-<script src="/static/fundamentals.js?v=20261225-7"></script>
-<script src="/static/analytics.js?v=20261225-7"></script>
-<script src="/static/strategy.js?v=20261225-7"></script>
-<script src="/static/holdings.js?v=20261225-7"></script>
-<script src="/static/backtest.js?v=20261225-7"></script>
-<script src="/static/help.js?v=20261225-7"></script>
+<script src="/static/app.js?v=20261225-8"></script>
+<script src="/static/charttools.js?v=20261225-8"></script>
+<script src="/static/fundamentals.js?v=20261225-8"></script>
+<script src="/static/analytics.js?v=20261225-8"></script>
+<script src="/static/strategy.js?v=20261225-8"></script>
+<script src="/static/holdings.js?v=20261225-8"></script>
+<script src="/static/backtest.js?v=20261225-8"></script>
+<script src="/static/help.js?v=20261225-8"></script>
 </body>
 </html>

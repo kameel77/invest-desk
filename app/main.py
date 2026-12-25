@@ -9,12 +9,13 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import auth, config, daily, db, etf_paper, execution, fundamentals, gpw_paper, gpw_strategy, holdings, market, scanner, scheduler, signals
+from . import auth, config, daily, db, etf_paper, execution, fundamentals, gpw_paper, gpw_strategy, holdings, levels, market, scanner, scheduler, signals
 
 logging.basicConfig(
     level=logging.INFO,
@@ -84,6 +85,10 @@ async def _scan_loop() -> None:
 class HoldingIn(BaseModel):
     symbol: str = Field(min_length=1, max_length=60)
     qty: float = Field(gt=0, allow_inf_nan=False)
+
+
+class LevelIn(BaseModel):
+    price: float = Field(gt=0, allow_inf_nan=False)
 
 
 class DepositIn(BaseModel):
@@ -199,19 +204,49 @@ async def quotes(refresh: bool = False) -> dict[str, Any]:
 
 
 @app.get("/api/candles/{symbol}")
-async def candles(symbol: str, limit: int = 250, refresh: bool = False) -> dict[str, Any]:
+async def candles(symbol: str, limit: int = 250, refresh: bool = False, ma: str = "") -> dict[str, Any]:
+    """Daily bars. ``ma=sma50,ema20`` adds moving averages aligned with them."""
     symbol = symbol.upper()
+    try:
+        wanted = levels.parse_averages(ma)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     if refresh or market.candle_count(symbol) == 0:
         await market.fetch_candles(symbol, force=refresh)
-    rows = db.get_candles(symbol, limit=min(limit, 1000))
+    limit = max(1, min(limit, 1000))
+    # Averages start before the first visible bar, so they need the history in front of it.
+    rows = db.get_candles(symbol, limit=limit + (levels.WARMUP if wanted else 0))
+    close = pd.Series([r["close"] for r in rows], dtype=float)
+    averages = {key: [None if pd.isna(v) else float(v) for v in levels.average(close, kind, period).iloc[-limit:]]
+                for key, kind, period in wanted}
+    rows = rows[-limit:]
     return {
         "symbol": symbol,
         "count": len(rows),
+        "averages": averages,
         "bars": [
             {"ts": r["ts"], "o": r["open"], "h": r["high"], "l": r["low"],
              "c": r["close"], "v": r["volume"]} for r in rows
         ],
     }
+
+
+@app.get("/api/levels/{symbol}")
+def chart_levels(symbol: str) -> dict[str, Any]:
+    """Support and resistance zones, the yearly range and the owner's own levels."""
+    return levels.report(symbol)
+
+
+@app.post("/api/levels/{symbol}")
+def chart_level_add(symbol: str, item: LevelIn) -> dict[str, Any]:
+    db.add_chart_level(symbol, item.price)
+    return levels.report(symbol)
+
+
+@app.delete("/api/levels/{symbol}/{level_id}")
+def chart_level_remove(symbol: str, level_id: int) -> dict[str, Any]:
+    db.remove_chart_level(symbol, level_id)
+    return levels.report(symbol)
 
 
 @app.get("/api/analysis/{symbol}")

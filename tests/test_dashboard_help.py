@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "app" / "static"
-SCRIPTS = ("app.js", "fundamentals.js", "analytics.js", "backtest.js", "holdings.js", "strategy.js")
+SCRIPTS = ("app.js", "charttools.js", "fundamentals.js", "analytics.js", "backtest.js", "holdings.js", "strategy.js")
 # Company facts that explain themselves.
 PLAIN = {"Nazwa", "Sektor", "Branża", "Kraj", "Pracownicy"}
 
@@ -29,7 +29,7 @@ def shown() -> set[str]:
     found |= set(re.findall(r'\b(?:stat|sStat|statBox|compRow|fundBox)\("([^"]+)"', js))
     found |= set(re.findall(r'^\s+\["([^"]+)", (?!")', js, re.M))
     found |= set(re.findall(r'<div class="row"><span>([^<$]+)</span>', js)) | set(re.findall(r"<h3>([^<$]+)</h3>", js))
-    found |= {t.strip() for t in re.findall(r"<(?:h2|h3 class=\"mini-h[^\"]*\"|label)>([^<]+)", page)}
+    found |= {t.strip() for t in re.findall(r'<(?:h2|h3 class="mini-h[^"]*"|label|span class="tool-name")>([^<]+)', page)}
     found |= set(re.findall(r'rule\("([^"]+)"', (ROOT / "app" / "gpw_strategy.py").read_text(encoding="utf-8")))
     return found
 

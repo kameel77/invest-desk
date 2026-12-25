@@ -208,6 +208,15 @@ const HELP = {
     "wobec poprzedniego dnia": ["Zmiana od poprzedniego zamknięcia.", "Tę liczbę podają zwykle serwisy giełdowe."],
     "Wolumen": ["Ile akcji zmieniło właściciela.", "Duży ruch przy dużym wolumenie jest bardziej wiarygodny."],
     "w ciągu sesji": ["Zmiana od otwarcia do zamknięcia tego samego dnia.", "Może mieć inny znak niż zmiana od poprzedniego dnia."],
+    "Średnie kroczące": ["Średnia cena z ostatnich sesji, rysowana jako linia. SMA liczy każdą sesję tak samo, EMA mocniej waży ostatnie. Linia zaczyna się dopiero, gdy jest dość sesji.", "Zacznij od 50 i 200 sesji. Kurs nad rosnącą średnią z 200 sesji to długi trend wzrostowy. Samo przecięcie średnich nie jest sygnałem kupna."],
+    "Poziomy": ["Ceny, przy których warto się zatrzymać i pomyśleć: wsparcia, opory, szczyt i dołek roku oraz Twoje własne.", "Dodaj cenę, przy której planujesz zmienić decyzję. Zapisuje się na stałe przy tej spółce."],
+    "Wsparcia i opory": ["Szare pasy tam, gdzie kurs w ostatnim roku co najmniej dwa razy zawrócił. Po trzy najbliższe pod i nad kursem.", "Pokazują, gdzie rynek już reagował, ale nie przewidują odbicia. W naszym teście kurs zatrzymywał się na nich w 50% przypadków, a na losowych cenach w 48%."],
+    "Szczyt i dołek roku": ["Najwyższa i najniższa cena z ostatnich 12 miesięcy.", "Kurs blisko szczytu to silna spółka, blisko dołka słaba."],
+    "Poziom": ["Skąd wzięła się ta cena: wsparcie pod kursem, opór nad kursem, skrajna cena z roku albo Twój wpis.", "Lista jest ułożona od najwyższej ceny."],
+    "Cena@levelTable": ["Środek pasa albo dokładna cena poziomu.", "Pas ma swoją szerokość, więc nie traktuj tej liczby jako dokładnej granicy."],
+    "Od kursu": ["O ile procent kurs musi się zmienić, żeby dojść do poziomu.", "Porównaj, ile jest do góry, a ile w dół."],
+    "W dziennych wahaniach": ["Ta sama odległość liczona w typowych dniach (ATR).", "Poniżej 1 kurs może tam dojść w jeden zwykły dzień, więc stop w tym miejscu łatwo zadziała przypadkiem."],
+    "Zwroty kursu": ["Ile razy w ostatnim roku kurs zawrócił w tym pasie.", "Dwa to minimum. Większa liczba nie gwarantuje, że zawróci kolejny raz."],
     "RSI(14)": ["Tempo zmian z 14 sesji, od 0 do 100.", "Powyżej 70 kurs mocno urósł, poniżej 30 mocno spadł. Samo to nie wystarcza do decyzji."],
     "Zmiana, 20 sesji": ["Zmiana kursu przez około miesiąc.", "Pokazuje ostatni ruch."],
     "Zmiana, 60 sesji": ["Zmiana kursu przez około kwartał.", "Pokazuje średni trend."],
@@ -294,7 +303,7 @@ const HELP = {
 
 /* --- labels with an explanation ------------------------------------------ */
 
-const HELP_LABELS = ".stat .lab, th, .card h2, .card h3.mini-h, .fund-box h3, .fund-box .row > span, .comp .name, .guard-top > span, .form-row label, .chk, .readout > span, .summary .what";
+const HELP_LABELS = ".stat .lab, th, .card h2, .card h3.mini-h, .fund-box h3, .fund-box .row > span, .comp .name, .guard-top > span, .form-row label, .chk, .readout > span, .tool-name, .summary .what";
 const helpText = (n) => Array.from(n.childNodes).filter((x) => x.nodeType === 3 && x.data.trim());
 
 /** Entry for a label: "Label@id" of the closest box with an id, then the screen, then shared columns. */
@@ -374,7 +383,7 @@ window.addEventListener("resize", hideTip);
 /* --- guide ------------------------------------------------------------------ */
 
 const helpWhere = { strategyOrders: "zlecenia", strategyDeposit: "wpłata", strategyPositions: "akcje na rachunku", strategyLedger: "dziennik",
-  positionsTable: "otwarte pozycje", gpwPaperTable: "ranking GPW", etfPaperTable: "koszyk ETF", wfStats: "test poza próbką" };
+  positionsTable: "otwarte pozycje", gpwPaperTable: "ranking GPW", etfPaperTable: "koszyk ETF", wfStats: "test poza próbką", levelTable: "poziomy na wykresie" };
 $("#guideFields").innerHTML = Object.entries(HELP).map(([key, s]) => `<details id="guide-${key}">
   <summary><b>${s.name}</b><span>${s.use}</span></summary>
   <dl>${Object.entries(s.fields).map(([k, [what, use]]) => {
