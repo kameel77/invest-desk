@@ -22,7 +22,7 @@ skalowanym pod małe tickety.
 | **Dashboard** | menu podzielone na prawdziwe pieniądze, symulację oraz rynek i testy; pulpit zaczyna się od tego, co jest do zrobienia; działa też na telefonie. Jasny lub ciemny widok przełącza przycisk na dole menu (na telefonie: w prawym górnym rogu), wybór zapamiętuje przeglądarka. |
 | **Poradnik** | ekran z instrukcją krok po kroku; każde pole ma objaśnienie po najechaniu lub dotknięciu: co pokazuje i jak z niego korzystać (`app/static/help.js`, nowe pole bez opisu zatrzymuje testy) |
 | **Logowanie** | jedno hasło (`TD_PASSWORD`); bez niego aplikacja działa tylko na komputerze, na którym jest uruchomiona |
-| **Wykres** | modal pełnoekranowy, świece + wolumen, crosshair OHLCV, zakres 3M–2R, 3 zakładki (Wykres / Analiza / Dane spółki) |
+| **Wykres** | modal pełnoekranowy, świece + wolumen, crosshair OHLCV, zakres 3M–2R, 3 zakładki (Wykres / Analiza / Dane spółki); do 4 średnich kroczących (SMA/EMA, dowolny okres), wsparcia i opory, szczyt i dołek roku, własne poziomy zapisane przy spółce |
 | **Fundamentały** | profil, wycena, rentowność, bilans, dywidenda, analitycy (Yahoo quoteSummary, cookie+crumb) |
 | **Backtesting** | symulacja bez look-ahead, sweep parametrów, metryki (PF, Sharpe, max DD) |
 | **Kontekst rynku** | reżim indeksu, momentum relatywne (RS), VIX — jako bramka wejścia |
@@ -594,6 +594,7 @@ app/
   holdings.py    prawdziwy portfel właściciela: wartość, ryzyko, zależności (bez zleceń)
   portfolio_risk.py prognoza zmienności portfela i podział ryzyka na pozycje
   backup.py      spójna kopia i przywracanie bazy
+  levels.py      średnie kroczące, wsparcia i opory oraz własne poziomy na wykresie
   daily.py       stan zadania dziennego dla pulpitu
   scanner.py     pełen przebieg: dane → analiza → sygnały → wykonanie → snapshot
   backtest.py    symulacja bez look-ahead + sweep parametrów
@@ -601,13 +602,31 @@ app/
   walkforward.py dostrajanie na treningu, ocena na niewidzianych słupkach
   analytics.py   statystyki przekrojowe dla pulpitu i widoku sygnałów
   main.py        FastAPI + cykl skanowania w tle
-  static/        dashboard (vanilla JS, bez build stepu): app, fundamentals,
+  static/        dashboard (vanilla JS, bez build stepu): app, charttools, fundamentals,
                  analytics, strategy, holdings, backtest, help (objaśnienia pól)
 research/        badania ML: dane, model ryzyka, walidacja (używają ich tools/run_etf_paper i tools/run_gpw_paper)
 tools/           diagnostyka i zadania automatyczne (patrz niżej)
 reports/         raporty dziennych testów (latest.md, latest.json)
 data/trading.db  baza (tworzona automatycznie)
 ```
+
+## Średnie i poziomy na wykresie
+
+Służą do czytania wykresu. Nie zasilają skanera, rachunków papierowych ani strategii GPW.
+
+- **Średnie** liczy serwer z historii sprzed widocznego okresu, tym samym wzorem co zakładka „Analiza”. Wybór średnich pamięta przeglądarka.
+- **Wsparcia i opory:** cena, przy której kurs w ostatnich 250 sesjach zawrócił co najmniej 2 razy. Zwrot to skrajna cena z 5 sesji w obie strony, zwroty bliższe niż 1 ATR tworzą jeden pas (`app/levels.py`).
+- **Własne poziomy** są w bazie (`chart_levels`), więc widać je na każdym urządzeniu i trafiają do kopii zapasowej.
+
+**Czy pasy przewidują odbicie? Prawie nie (2026-12-25).** 51 instrumentów z listy, do 20 lat, `tools/run_zone_check.py`:
+
+| | Pasy zatrzymały kurs | Losowe ceny w tej samej odległości | Różnica, 90% CI |
+|---|---|---|---|
+| Razem | 49,9% | 48,3% | +1,6 pp [+0,2; +3,0] |
+| GPW | 52,5% | 50,6% | +1,9 pp [+0,1; +3,7] |
+| USA | 46,7% | 45,7% | +1,1 pp [-0,8; +2,9] |
+
+To za mało na sygnał, zwłaszcza po kosztach. Próba nie zawiera spółek, które upadły.
 
 ## Narzędzia
 
@@ -635,6 +654,7 @@ wymagają dodatkowych pakietów: `pip install -r requirements-research.txt`.
 .venv/bin/python -m tools.run_rank_test data/stooq/d_pl_txt.zip --market gpw  # małe i średnie spółki GPW
 .venv/bin/python -m tools.run_strategy_test              # test strategii GPW: ranking z hamulcem ryzyka
 .venv/bin/python -m tools.run_europe_test                # duże spółki europejskie, trend i rentowność (wynik: odpada)
+.venv/bin/python -m tools.run_zone_check                 # czy wsparcia i opory zatrzymują kurs częściej niż losowe ceny (wynik: ledwo)
 .venv/bin/python -m tools.run_holdings_check             # sprawdzian prognozy ryzyka portfela na spółkach GPW
 .venv/bin/python -m tools.run_factor_test                # klasyczny ranking na danych CRSP (wynik: odpada)
 .venv/bin/python -m tools.run_macro_test                 # wpływ ropy, walut, stóp i VIX na ceny (przewidywanie: odpada)

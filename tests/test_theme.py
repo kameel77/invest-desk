@@ -56,6 +56,8 @@ def test_text_is_readable(theme):
         if contrast(t[name], tint) < 4.5:
             low[(name, "badge")] = round(contrast(t[name], tint), 2)
     assert low == {}
+    lines = [t[f"--line-{i}"] for i in range(1, 5)]          # averages on the price chart
+    assert all(contrast(line, t["--card"]) >= 3 for line in lines)
 
 
 def test_saved_theme_is_applied_before_the_stylesheet_on_every_page():
