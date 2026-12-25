@@ -69,7 +69,8 @@ def _page(title: str, body: str, status: int) -> HTMLResponse:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="robots" content="noindex">
 <title>{title} · Trading Desk</title>
-<link rel="stylesheet" href="/static/styles.css?v=20261225-7"></head>
+<script>try {{ if (localStorage.getItem("tdTheme") === "light") document.documentElement.dataset.theme = "light"; }} catch (e) {{ /* storage blocked */ }}</script>
+<link rel="stylesheet" href="/static/styles.css?v=20261225-10"></head>
 <body class="login"><main class="card">
 <p class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20V7"/></svg>Trading Desk</p>
 <h1>{title}</h1>

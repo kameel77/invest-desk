@@ -33,16 +33,29 @@ let chartGeom = null;     // {x(i), y(v), price(py), slot, n} — maps the mouse
 let hoverIndex = -1;
 let chartRange = 250;
 // "intl": a rise is green. "pl": a rise is red. The names are stored in the browser.
-let candlePalette = { up: "#3fbf7f", down: "#f4716b" };
-const PALETTES = {
-  intl: { up: "#3fbf7f", down: "#f4716b" },
-  pl: { up: "#f4716b", down: "#3fbf7f" },
-};
+const PALETTES = { intl: ["--green", "--red"], pl: ["--red", "--green"] };
+let paletteName = "intl", candlePalette = themedCandles();
+
+/** The canvas needs plain colours, so read them again after every change of theme. */
+function themedCandles() {
+  const [up, down] = PALETTES[paletteName];
+  return { up: cssColor(up), down: cssColor(down) };
+}
 
 function setPalette(name) {
-  candlePalette = PALETTES[name] || PALETTES.intl;
+  paletteName = PALETTES[name] ? name : "intl";
+  candlePalette = themedCandles();
   try { localStorage.setItem("tdPalette", name); } catch (e) { /* private mode */ }
   drawPrice(chartBars);
+}
+
+/** "dark" or "light". The choice is kept in the browser and applied in <head> on the next visit. */
+function setTheme(name) {
+  const light = name === "light";
+  if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
+  $("#themeToggle span").textContent = light ? "Ciemny widok" : "Jasny widok";
+  candlePalette = themedCandles();
+  if (!$("#chartModal").hidden) drawPrice(chartBars);
 }
 
 /** Open the fullscreen chart modal for `sym`. */
@@ -809,6 +822,14 @@ function switchView(name) {
 }
 
 $$(".tab").forEach((t) => (t.onclick = () => switchView(t.dataset.view)));
+
+// --- light and dark theme ---
+setTheme(document.documentElement.dataset.theme);
+$("#themeToggle").onclick = () => {
+  const name = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  setTheme(name);
+  try { localStorage.setItem("tdTheme", name); } catch (e) { /* private mode */ }
+};
 
 // --- modal wiring ---
 $$("[data-close-modal]").forEach((b) => (b.onclick = closeModal));
