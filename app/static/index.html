@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Trading Desk</title>
-<link rel="stylesheet" href="/static/styles.css?v=20261225-8">
+<script>try { if (localStorage.getItem("tdTheme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) { /* storage blocked */ }</script>
+<link rel="stylesheet" href="/static/styles.css?v=20261225-9">
 </head>
 <body>
 <aside class="side">
@@ -25,7 +26,10 @@
     <button class="tab" data-view="scanner"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.200 16.200L21 21"/></svg><span>Skaner</span></button>
     <button class="tab" data-view="backtest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.700M3 4v5h5M12 8v4l3 2"/></svg><span>Testy strategii</span></button>
   </nav>
+  <div class="side-foot">
+  <button class="tab" type="button" id="themeToggle"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg><span>Jasny widok</span></button>
   <form method="post" action="/logout" id="logoutForm" hidden><button class="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg><span>Wyloguj się</span></button></form>
+  </div>
 </aside>
 
 <main>
@@ -393,13 +397,13 @@
 
 <!-- ?v= is bumped per deploy: the browser cached a stale app.js and kept
      rendering the previous candle colours after a fix. -->
-<script src="/static/app.js?v=20261225-8"></script>
-<script src="/static/charttools.js?v=20261225-8"></script>
-<script src="/static/fundamentals.js?v=20261225-8"></script>
-<script src="/static/analytics.js?v=20261225-8"></script>
-<script src="/static/strategy.js?v=20261225-8"></script>
-<script src="/static/holdings.js?v=20261225-8"></script>
-<script src="/static/backtest.js?v=20261225-8"></script>
-<script src="/static/help.js?v=20261225-8"></script>
+<script src="/static/app.js?v=20261225-9"></script>
+<script src="/static/charttools.js?v=20261225-9"></script>
+<script src="/static/fundamentals.js?v=20261225-9"></script>
+<script src="/static/analytics.js?v=20261225-9"></script>
+<script src="/static/strategy.js?v=20261225-9"></script>
+<script src="/static/holdings.js?v=20261225-9"></script>
+<script src="/static/backtest.js?v=20261225-9"></script>
+<script src="/static/help.js?v=20261225-9"></script>
 </body>
 </html>

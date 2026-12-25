@@ -1,5 +1,5 @@
 /* Overlays of the price chart: moving averages, support and resistance, the owner's own levels. */
-const MA_COLORS = ["#3987e5", "#c98500", "#9085e9", "#d55181"];     // checked for colour blindness on --card
+const MA_COLORS = ["--line-1", "--line-2", "--line-3", "--line-4"];     // each theme has its own shades
 const TOOL_DEFAULTS = { averages: [{ key: "sma50", color: 0 }, { key: "sma200", color: 1 }], zones: true, year: true };
 let chartTools = TOOL_DEFAULTS;
 let chartAverages = {};     // {sma50: [value per bar]} for the bars on screen
@@ -45,7 +45,7 @@ function overlayLabels(lo, hi, narrow) {
   const inside = (v) => v !== null && v !== undefined && v >= lo && v <= hi;
   const text = (name, v) => (narrow ? levelPrice(v) : `${name} ${levelPrice(v)}`);
   return [
-    ...chartTools.averages.map((a) => ({ v: (chartAverages[a.key] || []).at(-1), color: MA_COLORS[a.color], name: maName(a.key) })),
+    ...chartTools.averages.map((a) => ({ v: (chartAverages[a.key] || []).at(-1), color: cssColor(MA_COLORS[a.color]), name: maName(a.key) })),
     ...activeLevels().map((l) => ({ v: l.price, color: cssColor(l.color), name: l.name })),
   ].filter((l) => inside(l.v)).map((l) => ({ ...l, text: text(l.name, l.v) }));
 }
@@ -75,7 +75,7 @@ function drawAverages(ctx, g, labels) {
   ctx.beginPath(); ctx.rect(0, 0, g.PW, g.PRICE_H); ctx.clip();
   ctx.lineWidth = 2; ctx.lineJoin = "round";
   for (const a of chartTools.averages) {
-    ctx.strokeStyle = MA_COLORS[a.color];
+    ctx.strokeStyle = cssColor(MA_COLORS[a.color]);
     ctx.beginPath();
     let started = false;
     (chartAverages[a.key] || []).forEach((v, i) => {
@@ -115,7 +115,7 @@ function drawPick(ctx, g) {
 /* --- controls ------------------------------------------------------------- */
 
 function renderAverages(i = chartBars.length - 1) {
-  $("#maList").innerHTML = chartTools.averages.map((a) => `<span class="ma-chip"><i style="background:${MA_COLORS[a.color]}"></i>${maName(a.key)}
+  $("#maList").innerHTML = chartTools.averages.map((a) => `<span class="ma-chip"><i style="background:var(${MA_COLORS[a.color]})"></i>${maName(a.key)}
     <b>${levelPrice((chartAverages[a.key] || [])[i])}</b><button type="button" data-ma="${a.key}" aria-label="Usuń ${maName(a.key)}">×</button></span>`).join("");
   $$("#maList [data-ma]").forEach((b) => (b.onclick = () => {
     saveTools({ averages: chartTools.averages.filter((a) => a.key !== b.dataset.ma) });
