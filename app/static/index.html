@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Trading Desk</title>
-<link rel="stylesheet" href="/static/styles.css?v=20261225-6">
+<link rel="stylesheet" href="/static/styles.css?v=20261225-7">
 </head>
 <body>
 <aside class="side">
   <p class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20V7"/></svg>Trading Desk</p>
   <nav class="tabs" aria-label="Główne menu">
     <button class="tab active" data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Pulpit</span></button>
+    <button class="tab" data-view="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h5a1 1 0 0 1 1 1v16a2 2 0 0 0-2-2H4zM20 5a2 2 0 0 0-2-2h-5a1 1 0 0 0-1 1v16a2 2 0 0 1 2-2h6z"/></svg><span>Poradnik</span></button>
     <p class="nav-group">Moje pieniądze</p>
     <button class="tab" data-view="strategy"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg><span>Strategia GPW</span></button>
     <button class="tab" data-view="holdings"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg><span>Mój portfel</span></button>
@@ -75,6 +76,51 @@
       <table id="symSignalsTable"></table>
     </section>
     </div>
+  </div>
+
+  <div class="view" id="view-guide">
+    <div class="page-head">
+      <div><h1>Poradnik</h1><p>Jak używać aplikacji krok po kroku i co oznacza każde pole.</p></div>
+    </div>
+    <p class="callout">Do inwestowania służy jeden ekran: <b>Strategia GPW</b>. „Pulpit” mówi, czy jest coś do zrobienia. „Mój portfel” pokazuje ryzyko tego, co już masz. Cała reszta to symulacje i testy: nie kupuj na ich podstawie.</p>
+    <section class="card">
+      <div class="card-head"><h2>Raz w miesiącu, krok po kroku</h2><button class="btn" type="button" data-guide-go="strategy">Otwórz strategię</button></div>
+      <ol class="steps">
+        <li><b>Sprawdź, czy jest decyzja.</b> Serwer zapisuje ją zwykle pierwszego dnia roboczego miesiąca po 18:30. Kafel „Strategia GPW” na Pulpicie pokaże wtedy, co dalej.</li>
+        <li><b>Za pierwszym razem wpisz kwotę.</b> W polu „Wpłata w PLN” podaj, ile przeznaczasz. To tylko zapis, pieniądze zostają u brokera. Bez kwoty nie zobaczysz zleceń.</li>
+        <li><b>Złóż zlecenia u brokera.</b> Najpierw sprzedaże, potem zakupy, z limitem blisko ostatniego kursu. Najlepiej na najbliższej sesji po decyzji, najpóźniej 10. dnia miesiąca.</li>
+        <li><b>Zapisz, co się wykonało.</b> Tego samego dnia popraw liczbę sztuk, cenę i prowizję, potem kliknij „Wykonane”.</li>
+        <li><b>Zostaw portfel do następnego miesiąca.</b> Zajrzyj tylko do części „Kiedy przerwać”. Spadek jednej spółki nie jest powodem do sprzedaży.</li>
+      </ol>
+    </section>
+    <div class="grid two">
+    <section class="card">
+      <h2>Co mówi kafel „Strategia GPW”</h2>
+      <dl class="guide-list">
+        <div><dt>Nie uruchomiona</dt><dd>Brakuje notowań. Na serwerze poczekaj, aż skończy się zadanie dzienne.</dd></div>
+        <div><dt>Czeka na decyzję</dt><dd>Nic nie rób. Decyzja zapadnie na początku miesiąca.</dd></div>
+        <div><dt>Zlecenia do złożenia</dt><dd>Przejdź do kroku 3.</dd></div>
+        <div><dt>Nic do zrobienia</dt><dd>Portfel zgadza się z decyzją albo nie ma jeszcze wpisanej wpłaty.</dd></div>
+        <div><dt>Poczekaj na decyzję</dt><dd>Minął 10. dzień miesiąca. Zaległych zleceń już nie składaj.</dd></div>
+        <div><dt>Stop, nie kupuj</dt><dd>Przekroczona została granica straty lub kosztów. Zostają tylko sprzedaże.</dd></div>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>Zanim użyjesz prawdziwych pieniędzy</h2>
+      <ul class="notes first">
+        <li>W ostatnich 3 latach strategia zarobiła mniej niż WIG. Nie ma dowodu, że będzie lepsza od rynku.</li>
+        <li>Obserwuj najpierw rachunek testowy: ekran „Pozycje”, część „Ranking spółek GPW”. Kilka miesięcy to za mało na pewny wniosek, rok mówi więcej.</li>
+        <li>Zacznij od kwoty, której spadek o 30% nie zmieni Twoich planów.</li>
+        <li>Aplikacja nie składa zleceń i nie łączy się z brokerem. O każdej transakcji decydujesz Ty.</li>
+        <li>Wyniki są przed podatkiem od zysków.</li>
+      </ul>
+    </section>
+    </div>
+    <section class="card">
+      <h2>Co oznacza każde pole</h2>
+      <p class="lead">Podkreślone kropkami nazwy na ekranach mają te same objaśnienia: najedź kursorem, a na telefonie dotknij.</p>
+      <div id="guideFields" class="guide-fields"></div>
+    </section>
   </div>
 
   <div class="view" id="view-strategy">
@@ -244,11 +290,11 @@
 
   <div class="view" id="view-backtest">
     <div class="page-head">
-      <div><h1>Testy strategii</h1><p>Symulacja sygnałów na zapisanych notowaniach, z prowizją i poślizgiem. Sygnał widzi tylko wcześniejsze dni.</p></div>
+      <div><h1>Testy strategii</h1><p>Sprawdza sygnały skanera na historii, z prowizją i poślizgiem. To nie jest test „Strategii GPW”.</p></div>
     </div>
     <section class="card">
       <div class="card-head"><h2>Test poza próbką <span class="hint" id="wfMeta"></span></h2><button class="btn" id="btnWalkforward">Uruchom test</button></div>
-      <p class="lead">Ustawienia są wybierane na starszych danych, a oceniane na późniejszych. Tylko ten test mówi, czy strategia działa.</p>
+      <p class="lead">Ustawienia są wybierane na starszych danych, a oceniane na późniejszych. Tylko ten test mówi, czy sygnały skanera działają.</p>
       <div class="stat-row" id="wfStats"></div>
       <table id="wfFolds"></table>
     </section>
@@ -327,11 +373,12 @@
 
 <!-- ?v= is bumped per deploy: the browser cached a stale app.js and kept
      rendering the previous candle colours after a fix. -->
-<script src="/static/app.js?v=20261225-6"></script>
-<script src="/static/fundamentals.js?v=20261225-6"></script>
-<script src="/static/analytics.js?v=20261225-6"></script>
-<script src="/static/strategy.js?v=20261225-6"></script>
-<script src="/static/holdings.js?v=20261225-6"></script>
-<script src="/static/backtest.js?v=20261225-6"></script>
+<script src="/static/app.js?v=20261225-7"></script>
+<script src="/static/fundamentals.js?v=20261225-7"></script>
+<script src="/static/analytics.js?v=20261225-7"></script>
+<script src="/static/strategy.js?v=20261225-7"></script>
+<script src="/static/holdings.js?v=20261225-7"></script>
+<script src="/static/backtest.js?v=20261225-7"></script>
+<script src="/static/help.js?v=20261225-7"></script>
 </body>
 </html>

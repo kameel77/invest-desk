@@ -20,6 +20,7 @@ skalowanym pod małe tickety.
 | **Mój portfel** | prawdziwe pozycje wpisane ręcznie: prognoza wahań wobec profilu ryzyka, udział pozycji w ryzyku, zależność od walut i surowców; bez zleceń |
 | **Sizing** | risk-per-trade 0,5% kapitału, cap 15% na pozycję, min. ticket 50 zł |
 | **Dashboard** | menu podzielone na prawdziwe pieniądze, symulację oraz rynek i testy; pulpit zaczyna się od tego, co jest do zrobienia; działa też na telefonie. |
+| **Poradnik** | ekran z instrukcją krok po kroku; każde pole ma objaśnienie po najechaniu lub dotknięciu: co pokazuje i jak z niego korzystać (`app/static/help.js`, nowe pole bez opisu zatrzymuje testy) |
 | **Logowanie** | jedno hasło (`TD_PASSWORD`); bez niego aplikacja działa tylko na komputerze, na którym jest uruchomiona |
 | **Wykres** | modal pełnoekranowy, świece + wolumen, crosshair OHLCV, zakres 3M–2R, 3 zakładki (Wykres / Analiza / Dane spółki) |
 | **Fundamentały** | profil, wycena, rentowność, bilans, dywidenda, analitycy (Yahoo quoteSummary, cookie+crumb) |
@@ -601,7 +602,7 @@ app/
   analytics.py   statystyki przekrojowe dla pulpitu i widoku sygnałów
   main.py        FastAPI + cykl skanowania w tle
   static/        dashboard (vanilla JS, bez build stepu): app, fundamentals,
-                 analytics, strategy, holdings, backtest
+                 analytics, strategy, holdings, backtest, help (objaśnienia pól)
 research/        badania ML: dane, model ryzyka, walidacja (używają ich tools/run_etf_paper i tools/run_gpw_paper)
 tools/           diagnostyka i zadania automatyczne (patrz niżej)
 reports/         raporty dziennych testów (latest.md, latest.json)

@@ -217,6 +217,39 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent); }
 .notes:empty { display: none; }
 .notes li + li { margin-top: 4px; }
 
+/* --- explanations --------------------------------------------------------- */
+.has-help { text-decoration: underline dotted #74777f 1px; text-underline-offset: 4px; cursor: help; border-radius: 3px; }
+.has-help:hover, .has-help[aria-describedby] { text-decoration-color: var(--accent); }
+.summary .has-help { cursor: inherit; }
+#helpTip {
+  position: fixed; z-index: 130; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 12px 14px; border-radius: 10px;
+  background: var(--raised); border: 1px solid #43464d; box-shadow: 0 8px 24px rgb(0 0 0 / .45); font-size: 14px; line-height: 1.5;
+}
+#helpTip .use { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--muted); }
+#helpTip .use b { display: block; color: var(--fg); font-weight: 600; }
+
+/* --- guide ---------------------------------------------------------------- */
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px; max-width: 86ch; }
+.steps li { position: relative; padding-left: 42px; counter-increment: step; color: var(--muted); }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 27px; height: 27px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--raised); color: var(--fg); font-size: 14px; font-weight: 600;
+}
+.steps b { display: block; color: var(--fg); font-weight: 600; }
+.notes.first { margin-top: 0; }
+.guide-list { margin: 0; font-size: 14px; display: grid; gap: 10px; }
+.guide-list > div, .guide-fields dl > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 18px; }
+.guide-list dt, .guide-fields dt { font-weight: 600; }
+.guide-list dd, .guide-fields dd { margin: 0; color: var(--muted); }
+.guide-fields details { border-top: 1px solid var(--border); scroll-margin-top: 16px; }
+.guide-fields summary { margin: 0; padding: 14px 0; }
+.guide-fields summary b { color: var(--fg); font-weight: 600; }
+.guide-fields summary span { display: block; padding-left: 17px; font-size: 14px; max-width: 86ch; }
+.guide-fields dl { margin: 0; padding: 0 0 18px 17px; display: grid; gap: 12px; font-size: 14px; }
+.guide-fields dl > div { grid-template-columns: 260px minmax(0, 80ch); }
+.guide-fields dd { color: var(--fg); }
+.guide-fields dd span { color: var(--muted); }
+
 /* --- chart window -------------------------------------------------------- */
 .modal { position: fixed; inset: 0; z-index: 100; display: flex; }
 .modal-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / .72); }
@@ -277,7 +310,9 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); line-heig
   #logoutForm { position: absolute; top: 6px; right: 8px; }
   .tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 12px; scrollbar-width: none; }
   .tab { width: auto; flex: none; margin: 0; white-space: nowrap; }
-  .nav-group,   .nav-group { display: none; }
+  .nav-group { display: none; }
+  .guide-list > div, .guide-fields dl > div { grid-template-columns: minmax(0, 1fr); }
+  .guide-fields details { scroll-margin-top: 110px; }
   main { padding: 20px 16px 56px; }
   .grid, .summary, .split { grid-template-columns: minmax(0, 1fr); }
   .span2 { grid-column: auto; }
